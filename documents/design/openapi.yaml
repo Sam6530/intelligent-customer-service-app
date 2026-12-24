@@ -1,0 +1,3929 @@
+openapi: 3.1.0
+info:
+  title: 智能客服或校园事务问答系统
+  description: 校园事务咨询接口设计。浏览器采用同源会话，写请求携带 X-CSRF-Token。具体授权和冲突处理见接口与关键设计。
+  version: 2.0.0-design
+paths:
+  /api/health:
+    get:
+      tags:
+      - 运行健康检查
+      summary: 服务运行与数据库连接状态检查
+      operationId: health_check_api_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties: true
+                type: object
+                title: Response Health Check Api Health Get
+  /api/auth/csrf:
+    get:
+      tags:
+      - 身份与治理
+      summary: Get Csrf
+      operationId: get_csrf_api_auth_csrf_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfView'
+  /api/auth/register:
+    post:
+      tags:
+      - 身份与治理
+      summary: Register
+      operationId: register_api_auth_register_post
+      parameters:
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Csrf-Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Registration'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessView'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+  /api/auth/login:
+    post:
+      tags:
+      - 身份与治理
+      summary: Login
+      operationId: login_api_auth_login_post
+      parameters:
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Csrf-Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserView'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+  /api/auth/me:
+    get:
+      tags:
+      - 身份与治理
+      summary: Me
+      operationId: me_api_auth_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserView'
+      security:
+      - SessionCookie: []
+  /api/auth/logout:
+    post:
+      tags:
+      - 身份与治理
+      summary: Logout
+      operationId: logout_api_auth_logout_post
+      parameters:
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Csrf-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessView'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+  /api/admin/users:
+    get:
+      tags:
+      - 身份与治理
+      summary: Users
+      operationId: users_api_admin_users_get
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 50
+          minimum: 1
+          default: 20
+          title: Page Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - SessionCookie: []
+  /api/admin/users/{id}/roles:
+    put:
+      tags:
+      - 身份与治理
+      summary: Change Roles
+      operationId: change_roles_api_admin_users__id__roles_put
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Csrf-Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleChange'
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+  /api/knowledge:
+    get:
+      tags:
+      - 知识查阅
+      summary: 分页查询有效且可见的知识指南
+      operationId: list_knowledge_api_knowledge_get
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          description: 页码，从1开始
+          default: 1
+          title: Page
+        description: 页码，从1开始
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          description: 每页条数，上限50
+          default: 20
+          title: Page Size
+        description: 每页条数，上限50
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          description: 按事务分类筛选
+          title: Category
+        description: 按事务分类筛选
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          description: 按标题、摘要或来源关键词检索
+          title: Q
+        description: 按标题、摘要或来源关键词检索
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageResponse_KnowledgePublicSummary_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+  /api/knowledge/{id}:
+    get:
+      tags:
+      - 知识查阅
+      summary: 查看有效且可见知识详情（含版本和来源）
+      operationId: get_knowledge_detail_api_knowledge__id__get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgePublicDetail'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+  /api/knowledge/{id}/attachment:
+    get:
+      tags:
+      - 知识查阅
+      summary: 受控下载当前用户可见知识的附件
+      operationId: download_knowledge_attachment_api_knowledge__id__attachment_get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+  /api/admin/knowledge:
+    get:
+      tags:
+      - 知识管理（管理员）
+      summary: 管理员分页查询全部知识及发布/索引状态
+      operationId: list_admin_knowledge_api_admin_knowledge_get
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+          title: Page Size
+      - name: publish_status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: DRAFT / PUBLISHED / DISABLED
+          title: Publish Status
+        description: DRAFT / PUBLISHED / DISABLED
+      - name: index_status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: PENDING / PROCESSING / READY / FAILED
+          title: Index Status
+        description: PENDING / PROCESSING / READY / FAILED
+      - name: visibility_scope
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Visibility Scope
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Category
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Q
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageResponse_KnowledgeAdminSummary_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '413':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Request Entity Too Large
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+    post:
+      tags:
+      - 知识管理（管理员）
+      summary: 新增草稿知识（JSON正文）
+      operationId: create_knowledge_api_admin_knowledge_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeCreateRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeAdminDetail'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '413':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Request Entity Too Large
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+  /api/admin/knowledge/upload:
+    post:
+      tags:
+      - 知识管理（管理员）
+      summary: 受控上传文档附件并新增草稿知识
+      operationId: upload_and_create_knowledge_api_admin_knowledge_upload_post
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_upload_and_create_knowledge_api_admin_knowledge_upload_post'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeAdminDetail'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+        '413':
+          description: Request Entity Too Large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+  /api/admin/knowledge/{id}:
+    get:
+      tags:
+      - 知识管理（管理员）
+      summary: 管理员查看知识详情（含版本历史与最近索引任务）
+      operationId: get_admin_knowledge_api_admin_knowledge__id__get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeAdminDetail'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '413':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Request Entity Too Large
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+    patch:
+      tags:
+      - 知识管理（管理员）
+      summary: 部分更新知识内容或可见范围
+      operationId: update_knowledge_api_admin_knowledge__id__patch
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeUpdateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeAdminDetail'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '413':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Request Entity Too Large
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+    put:
+      tags:
+      - 知识管理（管理员）
+      summary: 修改知识内容或可见范围（产生新版本并重置索引状态）
+      operationId: update_knowledge_api_admin_knowledge__id__put
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeUpdateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeAdminDetail'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '413':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Request Entity Too Large
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+  /api/admin/knowledge/{id}/attachment:
+    post:
+      tags:
+      - 知识管理（管理员）
+      summary: 上传或替换知识附件（递增版本）
+      operationId: replace_attachment_api_admin_knowledge__id__attachment_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_replace_attachment_api_admin_knowledge__id__attachment_post'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeAdminDetail'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '413':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Request Entity Too Large
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+    get:
+      tags:
+      - 知识管理（管理员）
+      summary: 管理员受控下载知识附件
+      operationId: download_admin_attachment_api_admin_knowledge__id__attachment_get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '413':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Request Entity Too Large
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+  /api/admin/knowledge/{id}/publish:
+    post:
+      tags:
+      - 知识管理（管理员）
+      summary: 发布知识并触发当前版本索引构建任务
+      operationId: publish_knowledge_api_admin_knowledge__id__publish_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeAdminDetail'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '413':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Request Entity Too Large
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+  /api/admin/knowledge/{id}/disable:
+    post:
+      tags:
+      - 知识管理（管理员）
+      summary: 停用已发布知识并立即失活派生索引
+      operationId: disable_knowledge_api_admin_knowledge__id__disable_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeAdminDetail'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '413':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Request Entity Too Large
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+  /api/admin/knowledge/{id}/reindex:
+    post:
+      tags:
+      - 知识管理（管理员）
+      summary: 对已发布知识重新触发后台索引任务
+      operationId: reindex_knowledge_api_admin_knowledge__id__reindex_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeAdminDetail'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '413':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Request Entity Too Large
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+  /api/conversations:
+    post:
+      tags:
+      - 问答会话与回答反馈
+      summary: 创建本人问答会话
+      operationId: create_conversation_api_conversations_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversationCreateRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationSummaryResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Too Many Requests
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Service Unavailable
+        '504':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Gateway Timeout
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+    get:
+      tags:
+      - 问答会话与回答反馈
+      summary: 分页查询本人问答会话列表
+      operationId: list_conversations_api_conversations_get
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+          title: Page Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageResponse_ConversationSummaryResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Too Many Requests
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Service Unavailable
+        '504':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Gateway Timeout
+      security:
+      - SessionCookie: []
+  /api/conversations/{id}:
+    get:
+      tags:
+      - 问答会话与回答反馈
+      summary: 查询本人会话详情及历史引用当前状态（拦截对象越权）
+      operationId: get_conversation_detail_api_conversations__id__get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationDetailResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Too Many Requests
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Service Unavailable
+        '504':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Gateway Timeout
+      security:
+      - SessionCookie: []
+  /api/conversations/{id}/messages:
+    post:
+      tags:
+      - 问答会话与回答反馈
+      summary: 提交问题生成带引用回答（无长锁短事务、request_id幂等、保存前二次复查知识版本与权限）
+      operationId: post_conversation_message_api_conversations__id__messages_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AskQuestionRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QATurnResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Too Many Requests
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Service Unavailable
+        '504':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Gateway Timeout
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+  /api/answers/{id}/feedback:
+    post:
+      tags:
+      - 问答会话与回答反馈
+      summary: 对本人问答回答提交反馈（同用户对同一回答重复提交按唯一键幂等覆盖更新）
+      operationId: post_answer_feedback_api_answers__id__feedback_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackSubmitRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Too Many Requests
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Service Unavailable
+        '504':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Gateway Timeout
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+  /api/tickets/draft-summary:
+    post:
+      tags:
+      - 个人工单与转人工
+      summary: 根据本人会话上下文生成待用户确认的工单摘要草稿（不会自动创建工单）
+      operationId: create_ticket_draft_summary_api_tickets_draft_summary_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TicketDraftSummaryRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketDraftSummaryResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+  /api/tickets:
+    post:
+      tags:
+      - 个人工单与转人工
+      summary: 用户确认后提交工单（request_id幂等并校验内容一致）
+      operationId: create_ticket_api_tickets_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TicketCreateRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketDetailResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+    get:
+      tags:
+      - 个人工单与转人工
+      summary: 分页查询本人工单列表
+      operationId: list_my_tickets_api_tickets_get
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+          title: Page Size
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageResponse_TicketSummaryResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+  /api/tickets/{id}:
+    get:
+      tags:
+      - 个人工单与转人工
+      summary: 查询本人工单详情与处理结果（拦截对象越权）
+      operationId: get_my_ticket_api_tickets__id__get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketDetailResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+  /api/staff/tickets:
+    get:
+      tags:
+      - 工作人员工单处理
+      summary: 按当前工作人员授权范围分页查询工单
+      operationId: list_staff_tickets_api_staff_tickets_get
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+          title: Page Size
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Category
+      - name: assigned_to_me
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Assigned To Me
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageResponse_TicketSummaryResponse_'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+  /api/staff/tickets/assignees:
+    get:
+      tags:
+      - 工作人员工单处理
+      summary: 查询指定工单分类下获授权的可分派工作人员与管理员列表
+      operationId: list_staff_assignees_api_staff_tickets_assignees_get
+      parameters:
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Category
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffAssigneeOptionResponse'
+                title: Response List Staff Assignees Api Staff Tickets Assignees Get
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+  /api/staff/tickets/{id}:
+    get:
+      tags:
+      - 工作人员工单处理
+      summary: 查看授权范围内工单详情
+      operationId: get_staff_ticket_api_staff_tickets__id__get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketDetailResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+  /api/staff/tickets/{id}/assign:
+    post:
+      tags:
+      - 工作人员工单处理
+      summary: 认领或分派授权范围内工单（校验合法前态与接收人授权范围）
+      operationId: assign_ticket_api_staff_tickets__id__assign_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffTicketAssignRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketDetailResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+  /api/staff/tickets/{id}/reply:
+    post:
+      tags:
+      - 工作人员工单处理
+      summary: 回复授权范围内已分派工单（校验合法前态与负责处理人）
+      operationId: reply_ticket_api_staff_tickets__id__reply_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffTicketReplyRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketDetailResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+  /api/staff/tickets/{id}/close:
+    post:
+      tags:
+      - 工作人员工单处理
+      summary: 关闭已回复处理结果的工单（严格检查合法前态 REPLIED -> CLOSED）
+      operationId: close_ticket_api_staff_tickets__id__close_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffTicketCloseRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketDetailResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelopeSchema'
+          description: Unprocessable Entity
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+components:
+  schemas:
+    AskQuestionRequest:
+      properties:
+        request_id:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Request Id
+        question:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Question
+      type: object
+      required:
+      - request_id
+      - question
+      title: AskQuestionRequest
+    Body_replace_attachment_api_admin_knowledge__id__attachment_post:
+      properties:
+        file:
+          type: string
+          format: binary
+          contentMediaType: application/octet-stream
+          title: File
+      type: object
+      required:
+      - file
+      title: Body_replace_attachment_api_admin_knowledge__id__attachment_post
+    Body_upload_and_create_knowledge_api_admin_knowledge_upload_post:
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+        category:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Category
+          default: GENERAL
+        source_name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Source Name
+        visibility_scope:
+          type: string
+          title: Visibility Scope
+          default: PUBLIC
+        summary:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Summary
+        content:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Content
+        source_url:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Source Url
+        file:
+          type: string
+          format: binary
+          contentMediaType: application/octet-stream
+          title: File
+      type: object
+      required:
+      - title
+      - source_name
+      - file
+      title: Body_upload_and_create_knowledge_api_admin_knowledge_upload_post
+    CitationResponse:
+      properties:
+        knowledge_id:
+          type: string
+          title: Knowledge Id
+        version:
+          type: integer
+          title: Version
+        chunk_id:
+          type: string
+          title: Chunk Id
+        title:
+          type: string
+          title: Title
+        source:
+          type: string
+          title: Source
+        excerpt:
+          type: string
+          title: Excerpt
+        source_current_status:
+          type: string
+          enum:
+          - ACTIVE
+          - UPDATED
+          - DISABLED
+          - UNAVAILABLE
+          title: Source Current Status
+          description: 历史引用对应知识的当前状态：ACTIVE/UPDATED/DISABLED/UNAVAILABLE
+        source_current_status_label:
+          type: string
+          title: Source Current Status Label
+          description: 来源当前状态的中文说明
+        source_current_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Source Current Version
+      type: object
+      required:
+      - knowledge_id
+      - version
+      - chunk_id
+      - title
+      - source
+      - excerpt
+      - source_current_status
+      - source_current_status_label
+      title: CitationResponse
+    ConversationCreateRequest:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Title
+      type: object
+      title: ConversationCreateRequest
+    ConversationDetailResponse:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        turns:
+          items:
+            $ref: '#/components/schemas/QATurnResponse'
+          type: array
+          title: Turns
+      type: object
+      required:
+      - id
+      - title
+      - created_at
+      - updated_at
+      title: ConversationDetailResponse
+    ConversationSummaryResponse:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        turn_count:
+          type: integer
+          title: Turn Count
+          default: 0
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - title
+      - created_at
+      - updated_at
+      title: ConversationSummaryResponse
+    CsrfView:
+      properties:
+        csrf_token:
+          type: string
+          title: Csrf Token
+      type: object
+      required:
+      - csrf_token
+      title: CsrfView
+    ErrorDetailSchema:
+      properties:
+        code:
+          type: string
+          title: Code
+          description: 稳定业务错误码
+        message:
+          type: string
+          title: Message
+          description: 面向前端展示的中文错误说明
+        request_id:
+          type: string
+          title: Request Id
+          description: 请求追踪标识
+      type: object
+      required:
+      - code
+      - message
+      - request_id
+      title: ErrorDetailSchema
+    ErrorEnvelopeSchema:
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetailSchema'
+      type: object
+      required:
+      - error
+      title: ErrorEnvelopeSchema
+    FeedbackResponse:
+      properties:
+        id:
+          type: string
+          title: Id
+        answer_id:
+          type: string
+          title: Answer Id
+        rating:
+          type: string
+          enum:
+          - HELPFUL
+          - UNHELPFUL
+          title: Rating
+        reason_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason Code
+        comment:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Comment
+        is_updated:
+          type: boolean
+          title: Is Updated
+          default: false
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - answer_id
+      - rating
+      - created_at
+      - updated_at
+      title: FeedbackResponse
+    FeedbackSubmitRequest:
+      properties:
+        rating:
+          type: string
+          enum:
+          - HELPFUL
+          - UNHELPFUL
+          title: Rating
+        reason_code:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Reason Code
+        comment:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Comment
+      type: object
+      required:
+      - rating
+      title: FeedbackSubmitRequest
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    IndexTaskBrief:
+      properties:
+        task_id:
+          type: string
+          title: Task Id
+        task_type:
+          type: string
+          title: Task Type
+        version:
+          type: integer
+          title: Version
+        status:
+          type: string
+          title: Status
+        attempt_count:
+          type: integer
+          title: Attempt Count
+        max_attempts:
+          type: integer
+          title: Max Attempts
+        error_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Code
+        error_message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Message
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - task_id
+      - task_type
+      - version
+      - status
+      - attempt_count
+      - max_attempts
+      - error_code
+      - error_message
+      - created_at
+      - updated_at
+      title: IndexTaskBrief
+    KnowledgeAdminDetail:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        category:
+          type: string
+          enum:
+          - ACADEMIC
+          - FINANCIAL_AID
+          - DORM_LOGISTICS
+          - NETWORK_CARD
+          - FINANCE
+          - STUDENT_AFFAIRS
+          - GENERAL
+          title: Category
+        summary:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Summary
+        source_name:
+          type: string
+          title: Source Name
+        source_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Url
+        visibility_scope:
+          type: string
+          enum:
+          - PUBLIC
+          - AUTHENTICATED
+          - STUDENT
+          - STAFF
+          - ADMIN
+          title: Visibility Scope
+        publish_status:
+          type: string
+          enum:
+          - DRAFT
+          - PUBLISHED
+          - DISABLED
+          title: Publish Status
+        current_version:
+          type: integer
+          title: Current Version
+        index_status:
+          type: string
+          enum:
+          - PENDING
+          - PROCESSING
+          - READY
+          - FAILED
+          title: Index Status
+        indexed_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Indexed Version
+        is_index_ready:
+          type: boolean
+          title: Is Index Ready
+        index_error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Index Error
+        has_attachment:
+          type: boolean
+          title: Has Attachment
+        created_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created By
+        updated_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Updated By
+        published_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Published At
+        disabled_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Disabled At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        content:
+          type: string
+          title: Content
+        attachment:
+          anyOf:
+          - $ref: '#/components/schemas/KnowledgeAttachmentMeta'
+          - type: 'null'
+        versions:
+          items:
+            $ref: '#/components/schemas/KnowledgeVersionBrief'
+          type: array
+          title: Versions
+        latest_task:
+          anyOf:
+          - $ref: '#/components/schemas/IndexTaskBrief'
+          - type: 'null'
+      type: object
+      required:
+      - id
+      - title
+      - category
+      - summary
+      - source_name
+      - source_url
+      - visibility_scope
+      - publish_status
+      - current_version
+      - index_status
+      - indexed_version
+      - is_index_ready
+      - index_error
+      - has_attachment
+      - created_by
+      - updated_by
+      - published_at
+      - disabled_at
+      - created_at
+      - updated_at
+      - content
+      title: KnowledgeAdminDetail
+    KnowledgeAdminSummary:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        category:
+          type: string
+          enum:
+          - ACADEMIC
+          - FINANCIAL_AID
+          - DORM_LOGISTICS
+          - NETWORK_CARD
+          - FINANCE
+          - STUDENT_AFFAIRS
+          - GENERAL
+          title: Category
+        summary:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Summary
+        source_name:
+          type: string
+          title: Source Name
+        source_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Url
+        visibility_scope:
+          type: string
+          enum:
+          - PUBLIC
+          - AUTHENTICATED
+          - STUDENT
+          - STAFF
+          - ADMIN
+          title: Visibility Scope
+        publish_status:
+          type: string
+          enum:
+          - DRAFT
+          - PUBLISHED
+          - DISABLED
+          title: Publish Status
+        current_version:
+          type: integer
+          title: Current Version
+        index_status:
+          type: string
+          enum:
+          - PENDING
+          - PROCESSING
+          - READY
+          - FAILED
+          title: Index Status
+        indexed_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Indexed Version
+        is_index_ready:
+          type: boolean
+          title: Is Index Ready
+        index_error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Index Error
+        has_attachment:
+          type: boolean
+          title: Has Attachment
+        created_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created By
+        updated_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Updated By
+        published_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Published At
+        disabled_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Disabled At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - title
+      - category
+      - summary
+      - source_name
+      - source_url
+      - visibility_scope
+      - publish_status
+      - current_version
+      - index_status
+      - indexed_version
+      - is_index_ready
+      - index_error
+      - has_attachment
+      - created_by
+      - updated_by
+      - published_at
+      - disabled_at
+      - created_at
+      - updated_at
+      title: KnowledgeAdminSummary
+    KnowledgeAttachmentMeta:
+      properties:
+        filename:
+          type: string
+          title: Filename
+        mime_type:
+          type: string
+          title: Mime Type
+        size_bytes:
+          type: integer
+          title: Size Bytes
+        sha256:
+          type: string
+          title: Sha256
+        download_url:
+          type: string
+          title: Download Url
+      type: object
+      required:
+      - filename
+      - mime_type
+      - size_bytes
+      - sha256
+      - download_url
+      title: KnowledgeAttachmentMeta
+    KnowledgeCreateRequest:
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+        category:
+          type: string
+          enum:
+          - ACADEMIC
+          - FINANCIAL_AID
+          - DORM_LOGISTICS
+          - NETWORK_CARD
+          - FINANCE
+          - STUDENT_AFFAIRS
+          - GENERAL
+          title: Category
+          default: GENERAL
+        summary:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Summary
+        content:
+          type: string
+          maxLength: 200000
+          minLength: 1
+          title: Content
+        source_name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Source Name
+        source_url:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Source Url
+        visibility_scope:
+          type: string
+          enum:
+          - PUBLIC
+          - AUTHENTICATED
+          - STUDENT
+          - STAFF
+          - ADMIN
+          title: Visibility Scope
+          default: PUBLIC
+      type: object
+      required:
+      - title
+      - content
+      - source_name
+      title: KnowledgeCreateRequest
+    KnowledgePublicDetail:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        category:
+          type: string
+          enum:
+          - ACADEMIC
+          - FINANCIAL_AID
+          - DORM_LOGISTICS
+          - NETWORK_CARD
+          - FINANCE
+          - STUDENT_AFFAIRS
+          - GENERAL
+          title: Category
+        summary:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Summary
+        source_name:
+          type: string
+          title: Source Name
+        source_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Url
+        visibility_scope:
+          type: string
+          enum:
+          - PUBLIC
+          - AUTHENTICATED
+          - STUDENT
+          - STAFF
+          - ADMIN
+          title: Visibility Scope
+        version:
+          type: integer
+          title: Version
+        index_status:
+          type: string
+          enum:
+          - PENDING
+          - PROCESSING
+          - READY
+          - FAILED
+          title: Index Status
+        is_index_ready:
+          type: boolean
+          title: Is Index Ready
+        has_attachment:
+          type: boolean
+          title: Has Attachment
+        published_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Published At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        content:
+          type: string
+          title: Content
+        attachment:
+          anyOf:
+          - $ref: '#/components/schemas/KnowledgeAttachmentMeta'
+          - type: 'null'
+      type: object
+      required:
+      - id
+      - title
+      - category
+      - summary
+      - source_name
+      - source_url
+      - visibility_scope
+      - version
+      - index_status
+      - is_index_ready
+      - has_attachment
+      - published_at
+      - updated_at
+      - content
+      title: KnowledgePublicDetail
+    KnowledgePublicSummary:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        category:
+          type: string
+          enum:
+          - ACADEMIC
+          - FINANCIAL_AID
+          - DORM_LOGISTICS
+          - NETWORK_CARD
+          - FINANCE
+          - STUDENT_AFFAIRS
+          - GENERAL
+          title: Category
+        summary:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Summary
+        source_name:
+          type: string
+          title: Source Name
+        source_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Url
+        visibility_scope:
+          type: string
+          enum:
+          - PUBLIC
+          - AUTHENTICATED
+          - STUDENT
+          - STAFF
+          - ADMIN
+          title: Visibility Scope
+        version:
+          type: integer
+          title: Version
+        index_status:
+          type: string
+          enum:
+          - PENDING
+          - PROCESSING
+          - READY
+          - FAILED
+          title: Index Status
+        is_index_ready:
+          type: boolean
+          title: Is Index Ready
+        has_attachment:
+          type: boolean
+          title: Has Attachment
+        published_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Published At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - title
+      - category
+      - summary
+      - source_name
+      - source_url
+      - visibility_scope
+      - version
+      - index_status
+      - is_index_ready
+      - has_attachment
+      - published_at
+      - updated_at
+      title: KnowledgePublicSummary
+    KnowledgeUpdateRequest:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Title
+        category:
+          anyOf:
+          - type: string
+            enum:
+            - ACADEMIC
+            - FINANCIAL_AID
+            - DORM_LOGISTICS
+            - NETWORK_CARD
+            - FINANCE
+            - STUDENT_AFFAIRS
+            - GENERAL
+          - type: 'null'
+          title: Category
+        summary:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Summary
+        content:
+          anyOf:
+          - type: string
+            maxLength: 200000
+            minLength: 1
+          - type: 'null'
+          title: Content
+        source_name:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Source Name
+        source_url:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Source Url
+        visibility_scope:
+          anyOf:
+          - type: string
+            enum:
+            - PUBLIC
+            - AUTHENTICATED
+            - STUDENT
+            - STAFF
+            - ADMIN
+          - type: 'null'
+          title: Visibility Scope
+      type: object
+      title: KnowledgeUpdateRequest
+    KnowledgeVersionBrief:
+      properties:
+        version:
+          type: integer
+          title: Version
+        title:
+          type: string
+          title: Title
+        category:
+          type: string
+          enum:
+          - ACADEMIC
+          - FINANCIAL_AID
+          - DORM_LOGISTICS
+          - NETWORK_CARD
+          - FINANCE
+          - STUDENT_AFFAIRS
+          - GENERAL
+          title: Category
+        visibility_scope:
+          type: string
+          enum:
+          - PUBLIC
+          - AUTHENTICATED
+          - STUDENT
+          - STAFF
+          - ADMIN
+          title: Visibility Scope
+        has_attachment:
+          type: boolean
+          title: Has Attachment
+        created_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created By
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - version
+      - title
+      - category
+      - visibility_scope
+      - has_attachment
+      - created_by
+      - created_at
+      title: KnowledgeVersionBrief
+    Login:
+      properties:
+        username:
+          type: string
+          maxLength: 64
+          minLength: 3
+          pattern: ^[a-z0-9][a-z0-9._-]*$
+          title: Username
+        password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Password
+          writeOnly: true
+      additionalProperties: false
+      type: object
+      required:
+      - username
+      - password
+      title: Login
+    PageResponse_ConversationSummaryResponse_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ConversationSummaryResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+        page:
+          type: integer
+          minimum: 1.0
+          title: Page
+        page_size:
+          type: integer
+          minimum: 1.0
+          title: Page Size
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: PageResponse[ConversationSummaryResponse]
+    PageResponse_KnowledgeAdminSummary_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/KnowledgeAdminSummary'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+        page:
+          type: integer
+          minimum: 1.0
+          title: Page
+        page_size:
+          type: integer
+          minimum: 1.0
+          title: Page Size
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: PageResponse[KnowledgeAdminSummary]
+    PageResponse_KnowledgePublicSummary_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/KnowledgePublicSummary'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+        page:
+          type: integer
+          minimum: 1.0
+          title: Page
+        page_size:
+          type: integer
+          minimum: 1.0
+          title: Page Size
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: PageResponse[KnowledgePublicSummary]
+    PageResponse_TicketSummaryResponse_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/TicketSummaryResponse'
+          type: array
+          title: Items
+        total:
+          type: integer
+          minimum: 0.0
+          title: Total
+        page:
+          type: integer
+          minimum: 1.0
+          title: Page
+        page_size:
+          type: integer
+          minimum: 1.0
+          title: Page Size
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: PageResponse[TicketSummaryResponse]
+    QATurnResponse:
+      properties:
+        request_id:
+          type: string
+          title: Request Id
+        conversation_id:
+          type: string
+          title: Conversation Id
+        question_id:
+          type: string
+          title: Question Id
+        answer_id:
+          type: string
+          title: Answer Id
+        sequence_no:
+          type: integer
+          title: Sequence No
+        question:
+          type: string
+          title: Question
+        status:
+          type: string
+          enum:
+          - ANSWERED
+          - NEED_CLARIFICATION
+          - NO_EVIDENCE
+          title: Status
+        status_label:
+          type: string
+          title: Status Label
+        answer:
+          type: string
+          title: Answer
+        citations:
+          items:
+            $ref: '#/components/schemas/CitationResponse'
+          type: array
+          title: Citations
+        latency_ms:
+          type: integer
+          title: Latency Ms
+        feedback:
+          anyOf:
+          - $ref: '#/components/schemas/FeedbackResponse'
+          - type: 'null'
+        question_created_at:
+          type: string
+          format: date-time
+          title: Question Created At
+        answer_created_at:
+          type: string
+          format: date-time
+          title: Answer Created At
+        is_idempotent_replay:
+          type: boolean
+          title: Is Idempotent Replay
+          default: false
+      type: object
+      required:
+      - request_id
+      - conversation_id
+      - question_id
+      - answer_id
+      - sequence_no
+      - question
+      - status
+      - status_label
+      - answer
+      - latency_ms
+      - question_created_at
+      - answer_created_at
+      title: QATurnResponse
+      description: 单轮问答响应：顶层直接对齐契约字段 request_id / status / answer / citations，并附带 answer_id 供反馈与转工单使用。
+    Registration:
+      properties:
+        username:
+          type: string
+          maxLength: 64
+          minLength: 3
+          pattern: ^[a-z0-9][a-z0-9._-]*$
+          title: Username
+        display_name:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Display Name
+        password:
+          type: string
+          maxLength: 128
+          minLength: 8
+          title: Password
+          writeOnly: true
+      additionalProperties: false
+      type: object
+      required:
+      - username
+      - display_name
+      - password
+      title: Registration
+    RoleChange:
+      properties:
+        roles:
+          items:
+            type: string
+            enum:
+            - student
+            - staff
+            - admin
+          type: array
+          maxItems: 3
+          minItems: 1
+          title: Roles
+      additionalProperties: false
+      type: object
+      required:
+      - roles
+      title: RoleChange
+    StaffAssigneeOptionResponse:
+      properties:
+        id:
+          type: string
+          title: Id
+        display_name:
+          type: string
+          title: Display Name
+        roles:
+          items:
+            type: string
+          type: array
+          title: Roles
+        staff_ticket_scopes:
+          items:
+            type: string
+          type: array
+          title: Staff Ticket Scopes
+      type: object
+      required:
+      - id
+      - display_name
+      title: StaffAssigneeOptionResponse
+    StaffTicketAssignRequest:
+      properties:
+        assignee_id:
+          anyOf:
+          - type: string
+            maxLength: 36
+          - type: 'null'
+          title: Assignee Id
+          description: 为空时默认认领给当前登录工作人员本人；指定他人时校验目标人员角色与分类授权范围
+      type: object
+      title: StaffTicketAssignRequest
+    StaffTicketCloseRequest:
+      properties:
+        resolution_note:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Resolution Note
+      type: object
+      title: StaffTicketCloseRequest
+    StaffTicketReplyRequest:
+      properties:
+        content:
+          type: string
+          maxLength: 4000
+          minLength: 1
+          title: Content
+      type: object
+      required:
+      - content
+      title: StaffTicketReplyRequest
+    SuccessView:
+      properties:
+        ok:
+          type: boolean
+          const: true
+          title: Ok
+      type: object
+      required:
+      - ok
+      title: SuccessView
+    TicketContextTurnSnapshot:
+      properties:
+        question_id:
+          type: string
+          title: Question Id
+        answer_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Answer Id
+        question:
+          type: string
+          title: Question
+        answer:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Answer
+        answer_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Answer Status
+        citation_titles:
+          items:
+            type: string
+          type: array
+          title: Citation Titles
+      type: object
+      required:
+      - question_id
+      - question
+      title: TicketContextTurnSnapshot
+    TicketCreateRequest:
+      properties:
+        request_id:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Request Id
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+        confirmed_question:
+          type: string
+          maxLength: 4000
+          minLength: 1
+          title: Confirmed Question
+        category:
+          type: string
+          enum:
+          - ACADEMIC
+          - FINANCIAL_AID
+          - DORM_LOGISTICS
+          - NETWORK_CARD
+          - FINANCE
+          - STUDENT_AFFAIRS
+          - GENERAL
+          title: Category
+          description: 工单业务分类（可选值：ACADEMIC / FINANCIAL_AID / DORM_LOGISTICS / NETWORK_CARD / FINANCE / STUDENT_AFFAIRS
+            / GENERAL；默认 GENERAL）
+          default: GENERAL
+        description:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Description
+        conversation_id:
+          anyOf:
+          - type: string
+            maxLength: 36
+          - type: 'null'
+          title: Conversation Id
+        answer_id:
+          anyOf:
+          - type: string
+            maxLength: 36
+          - type: 'null'
+          title: Answer Id
+      type: object
+      required:
+      - request_id
+      - title
+      - confirmed_question
+      title: TicketCreateRequest
+    TicketDetailResponse:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        confirmed_question:
+          type: string
+          title: Confirmed Question
+        category:
+          type: string
+          enum:
+          - ACADEMIC
+          - FINANCIAL_AID
+          - DORM_LOGISTICS
+          - NETWORK_CARD
+          - FINANCE
+          - STUDENT_AFFAIRS
+          - GENERAL
+          title: Category
+        status:
+          type: string
+          enum:
+          - OPEN
+          - ASSIGNED
+          - REPLIED
+          - CLOSED
+          title: Status
+        status_label:
+          type: string
+          title: Status Label
+        user_id:
+          type: string
+          title: User Id
+        submitter_display_name:
+          type: string
+          title: Submitter Display Name
+        assignee_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Assignee Id
+        assignee_display_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Assignee Display Name
+        conversation_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Conversation Id
+        answer_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Answer Id
+        assigned_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Assigned At
+        replied_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Replied At
+        closed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Closed At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        resolution_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Resolution Note
+        context_snapshot:
+          items:
+            $ref: '#/components/schemas/TicketContextTurnSnapshot'
+          type: array
+          title: Context Snapshot
+        replies:
+          items:
+            $ref: '#/components/schemas/TicketReplyItemResponse'
+          type: array
+          title: Replies
+        events:
+          items:
+            $ref: '#/components/schemas/TicketEventItemResponse'
+          type: array
+          title: Events
+        is_idempotent_replay:
+          type: boolean
+          title: Is Idempotent Replay
+          default: false
+      type: object
+      required:
+      - id
+      - title
+      - confirmed_question
+      - category
+      - status
+      - status_label
+      - user_id
+      - submitter_display_name
+      - assignee_id
+      - assignee_display_name
+      - conversation_id
+      - answer_id
+      - assigned_at
+      - replied_at
+      - closed_at
+      - created_at
+      - updated_at
+      title: TicketDetailResponse
+    TicketDraftSummaryRequest:
+      properties:
+        conversation_id:
+          anyOf:
+          - type: string
+            maxLength: 36
+          - type: 'null'
+          title: Conversation Id
+          description: 关联的会话ID（无会话直接人工建单或AI失败无记录时可为空）
+        answer_id:
+          anyOf:
+          - type: string
+            maxLength: 36
+          - type: 'null'
+          title: Answer Id
+          description: 关联的特定回答ID（无成功回答时可为空）
+        draft_question:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Draft Question
+          description: AI调用失败未写入历史时，前端保留的用户原始提问文本
+      type: object
+      title: TicketDraftSummaryRequest
+    TicketDraftSummaryResponse:
+      properties:
+        conversation_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Conversation Id
+        answer_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Answer Id
+        suggested_title:
+          type: string
+          title: Suggested Title
+        suggested_question:
+          type: string
+          title: Suggested Question
+        suggested_category:
+          type: string
+          enum:
+          - ACADEMIC
+          - FINANCIAL_AID
+          - DORM_LOGISTICS
+          - NETWORK_CARD
+          - FINANCE
+          - STUDENT_AFFAIRS
+          - GENERAL
+          title: Suggested Category
+        context_preview:
+          items:
+            $ref: '#/components/schemas/TicketContextTurnSnapshot'
+          type: array
+          title: Context Preview
+        is_ai_generated:
+          type: boolean
+          title: Is Ai Generated
+        notice:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notice
+      type: object
+      required:
+      - suggested_title
+      - suggested_question
+      - suggested_category
+      - is_ai_generated
+      title: TicketDraftSummaryResponse
+    TicketEventItemResponse:
+      properties:
+        id:
+          type: string
+          title: Id
+        actor_id:
+          type: string
+          title: Actor Id
+        actor_display_name:
+          type: string
+          title: Actor Display Name
+        event_type:
+          type: string
+          title: Event Type
+        from_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: From Status
+        to_status:
+          type: string
+          title: To Status
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - actor_id
+      - actor_display_name
+      - event_type
+      - from_status
+      - to_status
+      - created_at
+      title: TicketEventItemResponse
+    TicketReplyItemResponse:
+      properties:
+        id:
+          type: string
+          title: Id
+        author_id:
+          type: string
+          title: Author Id
+        author_display_name:
+          type: string
+          title: Author Display Name
+        author_role:
+          type: string
+          title: Author Role
+        content:
+          type: string
+          title: Content
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - author_id
+      - author_display_name
+      - author_role
+      - content
+      - created_at
+      title: TicketReplyItemResponse
+    TicketSummaryResponse:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          type: string
+          title: Title
+        confirmed_question:
+          type: string
+          title: Confirmed Question
+        category:
+          type: string
+          enum:
+          - ACADEMIC
+          - FINANCIAL_AID
+          - DORM_LOGISTICS
+          - NETWORK_CARD
+          - FINANCE
+          - STUDENT_AFFAIRS
+          - GENERAL
+          title: Category
+        status:
+          type: string
+          enum:
+          - OPEN
+          - ASSIGNED
+          - REPLIED
+          - CLOSED
+          title: Status
+        status_label:
+          type: string
+          title: Status Label
+        user_id:
+          type: string
+          title: User Id
+        submitter_display_name:
+          type: string
+          title: Submitter Display Name
+        assignee_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Assignee Id
+        assignee_display_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Assignee Display Name
+        conversation_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Conversation Id
+        answer_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Answer Id
+        assigned_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Assigned At
+        replied_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Replied At
+        closed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Closed At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - title
+      - confirmed_question
+      - category
+      - status
+      - status_label
+      - user_id
+      - submitter_display_name
+      - assignee_id
+      - assignee_display_name
+      - conversation_id
+      - answer_id
+      - assigned_at
+      - replied_at
+      - closed_at
+      - created_at
+      - updated_at
+      title: TicketSummaryResponse
+    UserPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/UserView'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        page_size:
+          type: integer
+          title: Page Size
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: UserPage
+    UserView:
+      properties:
+        id:
+          type: string
+          title: Id
+        display_name:
+          type: string
+          title: Display Name
+        roles:
+          items:
+            type: string
+            enum:
+            - student
+            - staff
+            - admin
+          type: array
+          title: Roles
+      type: object
+      required:
+      - id
+      - display_name
+      - roles
+      title: UserView
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: ics_session
+    CsrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
