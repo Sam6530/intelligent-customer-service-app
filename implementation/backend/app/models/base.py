@@ -1,21 +1,58 @@
-"""SQLAlchemy DeclarativeBase 与通用主键/时间辅助函数。"""
 from __future__ import annotations
 
-import uuid
 from datetime import datetime, timezone
 
+from sqlalchemy import DateTime, MetaData, Text
+from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.types import TypeDecorator
+
+NAMING_CONVENTION = {
+    "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+    "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+
+MYSQL_TABLE_ARGS = {
+    "mysql_engine": "InnoDB",
+    "mysql_charset": "utf8mb4",
+    "mysql_collate": "utf8mb4_unicode_ci",
+}
+
+MediumText = Text().with_variant(mysql.MEDIUMTEXT(), "mysql")
+
+
+class TZDateTime(TypeDecorator[datetime]):
+    """在MySQL中以UTC DATETIME(6)存储，并在读取时统一附加UTC时区，确保ISO 8601带时区序列化。"""
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def load_dialect_impl(self, dialect):  # type: ignore[no-untyped-def]
+        if dialect.name == "mysql":
+            return dialect.type_descriptor(mysql.DATETIME(fsp=6))
+        return dialect.type_descriptor(DateTime(timezone=True))
+
+    def process_bind_param(self, value: datetime | None, dialect) -> datetime | None:  # type: ignore[no-untyped-def]
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            utc_dt = value.replace(tzinfo=timezone.utc)
+        else:
+            utc_dt = value.astimezone(timezone.utc)
+        if dialect.name == "mysql":
+            return utc_dt.replace(tzinfo=None)
+        return utc_dt
+
+    def process_result_value(self, value: datetime | None, dialect) -> datetime | None:  # type: ignore[no-untyped-def]
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
 
 
 class Base(DeclarativeBase):
-    """V0 所有数据表的统一声明基类。"""
-
-
-def utc_now() -> datetime:
-    """返回无时区信息的 UTC 时间，与 MySQL DATETIME 和成员 C 约定一致。"""
-    return datetime.now(timezone.utc).replace(tzinfo=None)
-
-
-def new_id(prefix: str = "") -> str:
-    """生成仅包含字母、数字和下划线的字符串 ID，兼容前端路由规则。"""
-    return f"{prefix}{uuid.uuid4().hex}"
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)

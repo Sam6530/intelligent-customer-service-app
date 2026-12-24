@@ -1,78 +1,91 @@
-"""V0 FastAPI 共享入口：挂载健康检查、成员 C 身份路由与成员 B 业务路由。"""
 from __future__ import annotations
 
+import importlib
 import logging
 
-from fastapi import FastAPI, Request
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 
-from app.business.router import router as business_router
-from app.core.database import check_database_ready, get_db
-from app.core.errors import AppError, app_error_handler, validation_error_handler
+from app.business.routers import (
+    admin_knowledge,
+    conversations,
+    knowledge,
+    staff_tickets,
+    tickets,
+)
+from app.core.config import get_settings
+from app.core.database import short_transaction
+from app.core.errors import register_exception_handlers
+from app.core.logging import configure_logging
+from app.core.middleware import RequestIdMiddleware
+from app.core.time import utc_now
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("ics.main")
 
 
-def _mount_identity_router(application: FastAPI) -> bool:
-    """优先使用成员 C 提供的 install_identity(app)，兼容仅导出 router 的情况。"""
+def _try_mount_identity_routers(app: FastAPI) -> None:
+    """若C角色已在 app.identity.router 提供认证与用户管理路由，自动挂载，避免入口文件冲突。"""
     try:
-        from app.identity import router as identity_router_module  # type: ignore[import-not-found]
-    except ModuleNotFoundError as exc:
-        if exc.name not in ("app.identity", "app.identity.router"):
-            raise
-        logger.warning(
-            "未检测到 app.identity.router（成员 C 模块尚未合入），当前仅挂载健康检查与业务路由"
-        )
-        return False
-
-    install_fn = getattr(identity_router_module, "install_identity", None)
-    if callable(install_fn):
-        install_fn(application)
-    else:
-        application.include_router(identity_router_module.router)
-    return True
+        mod = importlib.import_module("app.identity.router")
+    except ModuleNotFoundError:
+        return
+    router = getattr(mod, "router", None)
+    if isinstance(router, APIRouter):
+        app.include_router(router)
+        logger.info("已自动挂载C角色身份路由 app.identity.router")
 
 
 def create_app() -> FastAPI:
-    application = FastAPI(title="智能客服或校园事务问答系统 · V0")
+    configure_logging()
+    settings = get_settings()
 
-    application.add_exception_handler(AppError, app_error_handler)
-    application.add_exception_handler(RequestValidationError, validation_error_handler)
+    app = FastAPI(
+        title="智能客服或校园事务问答系统",
+        description="校园公开办事指南查询、带来源引用的智能问答、历史反馈与人工工单闭环后端API",
+        version="1.0.0",
+        openapi_url="/api/openapi.json",
+        docs_url="/api/docs",
+        redoc_url="/api/redoc",
+    )
 
-    @application.get("/api/health", tags=["health"])
-    def health(request: Request) -> JSONResponse:
-        override = request.app.dependency_overrides.get(get_db)
-        if override is not None:
-            gen = override()
-            try:
-                db = next(gen) if hasattr(gen, "__next__") else gen
-                ready = check_database_ready(db)
-            except Exception:
-                ready = False
-            finally:
-                if hasattr(gen, "close"):
-                    try:
-                        gen.close()
-                    except Exception:
-                        pass
-        else:
-            ready = check_database_ready()
-        if ready:
-            return JSONResponse(
-                status_code=200,
-                content={"status": "ok", "database_ready": True},
-                headers={"Cache-Control": "no-store"},
-            )
-        return JSONResponse(
-            status_code=503,
-            content={"status": "degraded", "database_ready": False},
-            headers={"Cache-Control": "no-store"},
+    if settings.cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.cors_origins,
+            allow_credentials=True,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Content-Type", settings.csrf_header_name, "X-Request-ID"],
+            expose_headers=["X-Request-ID"],
         )
 
-    _mount_identity_router(application)
-    application.include_router(business_router)
-    return application
+    app.add_middleware(RequestIdMiddleware)
+    register_exception_handlers(app)
+
+    @app.get("/api/health", tags=["运行健康检查"], summary="服务运行与数据库连接状态检查")
+    def health_check() -> dict[str, object]:
+        db_ok = False
+        try:
+            with short_transaction() as db:
+                db.execute(text("SELECT 1"))
+            db_ok = True
+        except Exception:
+            db_ok = False
+        return {
+            "service": "智能客服或校园事务问答系统",
+            "status": "ok" if db_ok else "degraded",
+            "database_ready": db_ok,
+            "timestamp": utc_now().isoformat(),
+        }
+
+    _try_mount_identity_routers(app)
+
+    app.include_router(knowledge.router)
+    app.include_router(admin_knowledge.router)
+    app.include_router(conversations.router)
+    app.include_router(tickets.router)
+    app.include_router(staff_tickets.router)
+    return app
 
 
 app = create_app()
