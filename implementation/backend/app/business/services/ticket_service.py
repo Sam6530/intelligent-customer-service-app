@@ -884,6 +884,28 @@ def assign_staff_ticket(
     return _to_ticket_detail(db, ticket)
 
 
+def follow_up(db: Session, auth: AuthContext, ticket_id: str,
+              body: StaffTicketReplyRequest) -> TicketDetailResponse:
+    ticket = db.scalar(select(Ticket).where(Ticket.id == ticket_id).with_for_update())
+    auth = reverify_auth_in_tx(db, auth)
+    if ticket is None or not auth.user_id or ticket.user_id != auth.user_id:
+        raise AppError(status_code=404, code="TICKET_NOT_FOUND", message="工单不存在")
+    if ticket.status not in ("ASSIGNED", "REPLIED") or not ticket.assignee_id:
+        raise AppError(status_code=409, code="INVALID_STATE_TRANSITION",
+                       message="工单已关闭，不能追问" if ticket.status == "CLOSED" else "请等待工单分派")
+    now = utc_now()
+    role = ROLE_ADMIN if ROLE_ADMIN in auth.roles else ROLE_STAFF if ROLE_STAFF in auth.roles else "student"
+    db.add(TicketReply(id=new_opaque_id("trp"), ticket_id=ticket.id, author_id=auth.user_id,
+                       author_role=role, content=body.content, created_at=now))
+    db.add(TicketEvent(id=new_opaque_id("tev"), ticket_id=ticket.id, actor_id=auth.user_id,
+                       event_type="FOLLOW_UP", from_status=ticket.status, to_status="ASSIGNED",
+                       created_at=now))
+    ticket.status = "ASSIGNED"
+    ticket.updated_at = now
+    db.commit()
+    return get_my_ticket_detail(db, auth, ticket_id)
+
+
 def reply_staff_ticket(
     db: Session,
     auth: AuthContext,
@@ -994,7 +1016,15 @@ def close_staff_ticket(
             code="INVALID_STATE_TRANSITION",
             message="待分派工单尚未处理回复，不能直接关闭",
         )
-    if ticket.status == "ASSIGNED":
+    latest = ticket.events[-1] if ticket.events else None
+    confirmed = (
+        ticket.status == "ASSIGNED" and ticket.replied_at is not None
+        and latest is not None and latest.event_type == "FOLLOW_UP"
+        and body.confirmed_follow_up == latest.id
+    )
+    if body.confirmed_follow_up and not confirmed:
+        raise AppError(status_code=409, code="NEW_EVENT", message="工单状态已变化，请刷新后再确认")
+    if ticket.status == "ASSIGNED" and not confirmed:
         raise AppError(
             status_code=409,
             code="INVALID_STATE_TRANSITION",
@@ -1006,7 +1036,7 @@ def close_staff_ticket(
             code="INVALID_STATE_TRANSITION",
             message="工单已处于关闭状态，不能重复关闭",
         )
-    if ticket.status != "REPLIED":
+    if ticket.status != "REPLIED" and not confirmed:
         raise AppError(
             status_code=409,
             code="INVALID_STATE_TRANSITION",
@@ -1021,6 +1051,7 @@ def close_staff_ticket(
         )
 
     now = utc_now()
+    previous_status = ticket.status
     ticket.status = "CLOSED"
     ticket.closed_at = now
     ticket.updated_at = now
@@ -1032,7 +1063,7 @@ def close_staff_ticket(
         ticket_id=ticket.id,
         actor_id=auth.user_id,
         event_type="CLOSED",
-        from_status="REPLIED",
+        from_status=previous_status,
         to_status="CLOSED",
         created_at=now,
     )

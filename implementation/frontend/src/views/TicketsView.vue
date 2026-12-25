@@ -44,13 +44,13 @@ const timeline = computed(() => {
       : eventLabels[e.event_type] || '处理'
   }))
   for (const r of replies) {
-    const match = records.find(e => e.text === '回复' && e.at === r.created_at && e.who === r.author_display_name)
-    if (match) match.text = '回复：'+r.content
+    const match = records.find(e => (e.text === '回复' || e.text === '追问') && e.at === r.created_at && e.who === r.author_display_name)
+    if (match) match.text += '：'+r.content
     else records.push({id:r.id,at:r.created_at,who:r.author_display_name,text:'回复：'+r.content})
   }
   return records.sort((a,b) => Date.parse(a.at)-Date.parse(b.at))
 })
-const eventLabels:Record<string,string> = { CREATED:'提交', ASSIGNED:'分派', REPLIED:'回复', CLOSED:'关闭' }
+const eventLabels:Record<string,string> = { CREATED:'提交', FOLLOW_UP:'追问', ASSIGNED:'分派', REPLIED:'回复', CLOSED:'关闭' }
 function query() {
   if (!staff.value) return ''
   const params = new URLSearchParams({group:group.value, category:category.value, q:search.value})
@@ -148,15 +148,41 @@ function create() { write.run(async () => {
   compose.value = false; form.title = ''; form.description = ''; form.answer_id = ''; form.conversation_id = ''; form.confirmed_question = ''; form.category = 'GENERAL'; pending = null
   ElMessage.success('工单已提交。'); await router.push('/tickets/' + encodeURIComponent(result.id))
 }) }
+function followUp() {
+  write.run(async () => {
+    const ticket = detail.value, valid = privateGuard()
+    if (!ticket || staff.value) return
+    const content = reply.value.trim()
+    if (!content) throw new Error('请填写追问内容。')
+    const version = ++loadVersion
+    const result = await api.followUp(ticket.id, content)
+    if (!valid() || version !== loadVersion || ticket.id !== route.params.id) return
+    detail.value = result
+    reply.value = ''
+    await afterWrite(syncAlerts)
+  })
+}
+const pendingFollowUp = computed(() => {
+  const ticket = detail.value
+  if (ticket?.status !== 'ASSIGNED') return
+  const events = ticket.events ?? []
+  const last = events[events.length - 1]
+  const handled = [...events].reverse().find(e => ['REPLIED', 'ASSIGNED'].includes(e.event_type))
+  return last?.event_type === 'FOLLOW_UP' && handled?.event_type === 'REPLIED' ? last.id : undefined
+})
 function action(kind: 'assign' | 'reply' | 'close') { write.run(async () => {
   if (!detail.value) return
   if (kind === 'reply' && !reply.value.trim()) throw new Error('请填写回复内容。')
 
-  if (kind === 'close') {
-    try { await ElMessageBox.confirm('确认关闭此工单？', '关闭工单', { confirmButtonText: '确认关闭', cancelButtonText: '取消', type: 'warning' }) } catch { return }
-  }
   const valid = privateGuard()
   const ticket = detail.value
+  const followUpId = pendingFollowUp.value
+  if (kind === 'close') {
+    if (reply.value.trim()) throw new Error('还有未发送的回复，请先发送或清空。')
+    const message = followUpId ? '最新追问尚未回复，关闭后双方都不能继续发送消息。仍要关闭吗？' : '确认关闭此工单？'
+    try { await ElMessageBox.confirm(message, '关闭工单', { confirmButtonText: '确认关闭', cancelButtonText: '取消', type: 'warning' }) } catch { return }
+    if (pendingFollowUp.value !== followUpId) throw new Error('工单有新动态，请重新确认。')
+  }
   if (kind === 'assign' && assignee.value) {
     if (!handoff.value) throw new Error('请重新选择处理人')
     const msg = (ticket.assignee_display_name || '未分派') + ' → ' + handoff.value.display_name
@@ -165,7 +191,7 @@ function action(kind: 'assign' | 'reply' | 'close') { write.run(async () => {
   }
   if (!valid() || ticket.id !== detail.value?.id) return
   loadVersion++
-  const value = await api.ticketAction(detail.value.id, kind, kind === 'reply' ? { content: reply.value } : kind === 'assign' ? { assignee_id: assignee.value.trim() || undefined } : {}).catch(async e => { await run(load,true); throw e })
+  const value = await api.ticketAction(detail.value.id, kind, kind === 'reply' ? { content: reply.value } : kind === 'assign' ? { assignee_id: assignee.value.trim() || undefined } : { confirmed_follow_up: followUpId }).catch(async e => { await run(load,true); throw e })
   if (!valid() || ticket.id !== route.params.id) return
   detail.value = value; reply.value = ''; assignee.value = ''; await afterWrite(() => load(true).then(syncAlerts))
 }) }
@@ -206,6 +232,15 @@ function action(kind: 'assign' | 'reply' | 'close') { write.run(async () => {
   <p class="pre-wrap">{{ entry.text }}</p>
 </article>
 <p v-if="detail.resolution_note">结单说明：{{detail.resolution_note}}</p>
+<div v-if="!staff && (detail.status === 'ASSIGNED' || detail.status === 'REPLIED')">
+  <el-divider />
+  <el-form-item label="继续追问">
+    <el-input v-model="reply" type="textarea" :rows="3" maxlength="4000" show-word-limit
+      :disabled="write.busy.value" placeholder="补充情况或提出新的问题" />
+  </el-form-item>
+  <el-button type="primary" :loading="write.busy.value" :disabled="!reply.trim()" @click="followUp">发送追问</el-button>
+</div>
+<p v-if="detail.status === 'CLOSED'" class="muted">工单已关闭，仅可查看处理记录。</p>
 <template v-if="staff && session.user">
 <el-divider />
 <div id="dispatch" v-if="detail.status !== 'CLOSED'">
@@ -219,7 +254,7 @@ function action(kind: 'assign' | 'reply' | 'close') { write.run(async () => {
       :loading="write.busy.value" @click="assignee=session.user.id; action('assign')">改派给我</el-button>
     <el-select v-model="assignee" style="width:280px" filterable clearable placeholder="选择处理人">
       <el-option v-for="u in candidates" :key="u.id" :value="u.id"
-        :label="(u.id===session.user.id ? '改派给我 · ' : '')+u.display_name+' · '+(u.roles.includes('admin')?'管理员':'工作人员')+' · '+u.id.slice(-6)" />
+        :label="u.display_name" />
     </el-select>
     <el-button :disabled="!handoff || assignee===session.user.id" :loading="write.busy.value" @click="action('assign')">{{detail.status==='OPEN'?'确认分派':'确认改派'}}</el-button>
     <p v-if="candidateError">{{candidateError}} <el-button @click="run(load)">重试</el-button></p>
@@ -232,7 +267,7 @@ function action(kind: 'assign' | 'reply' | 'close') { write.run(async () => {
 </el-form>
 <div class="row">
 <el-button v-if="detail.status !== 'OPEN' && (detail.assignee_id === session.user.id || session.user.roles.includes('admin'))" type="primary" :loading="write.busy.value" @click="action('reply')">发送回复</el-button>
-<el-button v-if="detail.status === 'REPLIED' && (detail.assignee_id === session.user.id || session.user.roles.includes('admin'))" :loading="write.busy.value" @click="action('close')">关闭工单</el-button>
+<el-button v-if="(detail.status === 'REPLIED' || pendingFollowUp) && (detail.assignee_id === session.user.id || session.user.roles.includes('admin'))" :loading="write.busy.value" @click="action('close')">关闭工单</el-button>
 </div>
 </div>
 </template>
@@ -262,7 +297,7 @@ function action(kind: 'assign' | 'reply' | 'close') { write.run(async () => {
 <el-table-column label="问题" min-width="200">
 <template #default="{ row }">
 <RouterLink :to="base + '/' + encodeURIComponent(row.id)">
-<span v-if="dots[row.id]" :style="{color:dots[row.id]==='red'?'#dc3636':'#368eed'}" :title="dots[row.id]==='red'?(staff?'有新工单':'有新进展'):(staff?'待处理':'等待回复')">● </span>{{ row.title }}</RouterLink>
+<span v-if="dots[row.id]" :style="{color:dots[row.id]==='red'?'#dc3636':'#368eed'}" :title="dots[row.id]==='red'?(staff?'工单有新动态':'有新进展'):(staff?'待处理':'等待回复')">● </span>{{ row.title }}</RouterLink>
 </template>
 </el-table-column>
 <el-table-column label="分类">

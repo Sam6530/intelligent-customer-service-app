@@ -1,26 +1,41 @@
-name: campus-service
+name: campus-service-v4
 x-backend: &backend
-  image: campus-service-backend:local
+  image: campus-service-v4-backend:local
   build:
     context: ./implementation/backend
     args:
       BASE_REGISTRY: ${CAMPUS_BASE_REGISTRY:-docker.io/library}
-  environment:
+  environment: &common-env
+    DB_POOL_SIZE: "4"
+    DB_MAX_OVERFLOW: "6"
     DATABASE_URL: mysql+pymysql://campus:${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}@mysql:3306/campus?charset=utf8mb4
     UPLOAD_DIR: /srv/uploads
     NBU_INDEX_DIR: /srv/knowledge
     ICS_REDIS_URL: redis://redis:6379/0
     AI_PROVIDER: real
-    DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
     IDENTITY_COOKIE_SECURE: ${IDENTITY_COOKIE_SECURE:-0}
   volumes:
     - uploads:/srv/uploads
     - type: bind
-      source: ${CAMPUS_KB_DIR:-./.local-run/nbu-faiss}
+      source: ${CAMPUS_KB_DIR:-./implementation/knowledge}
       target: /srv/knowledge
       read_only: true
       bind:
         create_host_path: false
+
+x-http: &http
+  <<: *backend
+  depends_on:
+    init:
+      condition: service_completed_successfully
+    redis:
+      condition: service_started
+  healthcheck:
+    test: ["CMD", "python", "-c", "import json, urllib.request; assert json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3))['database_ready']"]
+    interval: 5s
+    timeout: 5s
+    retries: 12
+  restart: unless-stopped
 
 services:
   mysql:
@@ -47,22 +62,25 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
-  api:
-    <<: *backend
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
-    depends_on:
-      init:
-        condition: service_completed_successfully
-      redis:
-        condition: service_started
-    healthcheck:
-      test: ["CMD", "python", "-c", "import json, urllib.request; assert json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3))['database_ready']"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-    restart: unless-stopped
+  identity:
+    <<: *http
+    command: ["uvicorn", "app.identity_api:app", "--host", "0.0.0.0", "--port", "8000"]
+  knowledge:
+    <<: *http
+    command: ["uvicorn", "app.knowledge_api:app", "--host", "0.0.0.0", "--port", "8000"]
+  qa:
+    <<: *http
+    environment: &ai-env
+      <<: *common-env
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+    command: ["uvicorn", "app.qa_api:app", "--host", "0.0.0.0", "--port", "8000"]
+  tickets:
+    <<: *http
+    environment: *ai-env
+    command: ["uvicorn", "app.tickets_api:app", "--host", "0.0.0.0", "--port", "8000"]
   worker:
     <<: *backend
+    environment: *ai-env
     command: ["python", "-m", "app.ai.worker"]
     depends_on:
       init:
@@ -76,9 +94,15 @@ services:
       args:
         BASE_REGISTRY: ${CAMPUS_BASE_REGISTRY:-docker.io/library}
     ports:
-      - "${CAMPUS_BIND:-127.0.0.1}:${CAMPUS_PORT:-8088}:80"
+      - "${CAMPUS_BIND:-127.0.0.1}:${CAMPUS_PORT:-8089}:80"
     depends_on:
-      api:
+      identity:
+        condition: service_healthy
+      knowledge:
+        condition: service_healthy
+      qa:
+        condition: service_healthy
+      tickets:
         condition: service_healthy
     restart: unless-stopped
 volumes:

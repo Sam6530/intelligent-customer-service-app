@@ -116,3 +116,48 @@ def test_read_latest_and_admin_takeover(app_instance):
     assert admin.post(gap+"/assign",json={}).status_code == 200
     assert admin.post(gap+"/reply",json={"content":"已接管"}).status_code == 200
     assert admin.post(gap+"/close",json={}).status_code == 200
+
+
+def test_follow_up_rounds(app_instance):
+    student, _ = account(app_instance, "owner1", "student")
+    other, _ = account(app_instance, "other1", "student")
+    worker, wid = account(app_instance, "worker1", "staff", ["ACADEMIC"])
+    tid = submit(student)
+    path = "/api/staff/tickets/" + tid
+    ask = "/api/tickets/" + tid + "/follow-up"
+    body = {"content": "材料交到哪里？"}
+    assert student.post(ask, json=body).status_code == 409
+    assert worker.post(path + "/assign", json={}).status_code == 200
+    for n in range(2):
+        assert worker.post(path + "/reply", json={"content":"请补充申请表"}).status_code == 200
+        assert other.post(ask, json=body).status_code == 404
+        assert student.post(ask, json={"content":" "}).status_code == 422
+        result = student.post(ask, json=body)
+        assert result.status_code == 200, result.text
+        data = result.json()
+        assert data["assignee_id"] == wid and data["status"] == "ASSIGNED"
+        assert len(data["replies"]) == 2 * (n + 1)
+        assert data["events"][-1]["event_type"] == "FOLLOW_UP"
+        assert worker.get("/api/tickets/alerts").json()["staff"][tid] == "red"
+        assert worker.post(path + "/close", json={}).status_code == 409
+    assert worker.post(path + "/reply", json={"content":"交至教务处"}).status_code == 200
+    assert worker.post(path + "/close", json={}).status_code == 200
+    assert student.post(ask, json=body).status_code == 409
+    assert worker.post(path + "/reply", json=body).status_code == 409
+
+
+def test_confirm_close_after_first_reply(app_instance):
+    student, _ = account(app_instance, "owner2", "student")
+    worker, _ = account(app_instance, "worker2", "staff", ["ACADEMIC"])
+    tid = submit(student)
+    path = "/api/staff/tickets/" + tid
+    assert worker.post(path+"/assign", json={}).status_code == 200
+    assert worker.post(path+"/close", json={}).status_code == 409
+    assert worker.post(path+"/reply", json={"content":"请联系学院"}).status_code == 200
+    def ask():
+        data = student.post("/api/tickets/"+tid+"/follow-up", json={"content":"请补充联系方式"}).json()
+        return {"confirmed_follow_up":data["events"][-1]["id"]}
+    old, latest = ask(), ask()
+    assert worker.post(path+"/close", json=old).status_code == 409
+    result = worker.post(path+"/close", json=latest)
+    assert result.status_code == 200 and result.json()["status"] == "CLOSED"

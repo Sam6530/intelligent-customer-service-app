@@ -10,7 +10,15 @@ def install():
     from app.models.knowledge import KnowledgeChunk, KnowledgeDocument, KnowledgeVersion
     from app.core.database import short_transaction
     from app.core.time import utc_now
+    import json
+    from collections import Counter
     rows = active_index().rows
+    # Do not silently import restricted materials as public when the manifest is missing.
+    scopes = json.loads((ROOT / "visibility.json").read_text(encoding="utf-8"))
+    if not isinstance(scopes, dict) or not scopes.keys() <= {r["id"] for r in rows}:
+        raise ValueError("知识权限清单与资料编号不匹配")
+    if Counter(scopes.values()) != {"STAFF": 25, "ADMIN": 25}:
+        raise ValueError("请核对 V4 初始资料的工作人员和管理员可见范围")
     count = 0
     with short_transaction() as db:
         existing = set(db.scalars(select(KnowledgeDocument.id).where(KnowledgeDocument.id.startswith("NBU-"))))
@@ -26,7 +34,7 @@ def install():
                 continue
             fields = dict(title=entry['title'],category=entry['category'],content=content,
                           summary=content[:200],source_name=entry['source'][:200],
-                          source_url=entry['url'],visibility_scope="PUBLIC")
+                          source_url=entry['url'],visibility_scope=scopes.get(key, "PUBLIC"))
             db.execute(insert(KnowledgeDocument),[dict(fields,id=key,publish_status="PUBLISHED",
                 published_at=utc_now(),index_status="READY",indexed_version=1,current_version=1)])
             db.execute(insert(KnowledgeVersion),[dict(fields,knowledge_id=key,version=1)])

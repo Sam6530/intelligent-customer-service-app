@@ -26,9 +26,10 @@ export const api = {
   ticket: (key: string, staff = false) => decode(ticketSchema, `${staff ? '/staff' : ''}/tickets/${id(key)}`),
   draft: (data:unknown) => decode(draftSchema, '/tickets/draft-summary', json('POST',data)),
   createTicket: (data: unknown) => decode(ticketSchema, '/tickets', json('POST', data)),
+  followUp: (key: string, content: string) => decode(ticketSchema, '/tickets/' + id(key) + '/follow-up', json('POST', {content})),
   ticketAction: (key: string, action: 'assign' | 'reply' | 'close', data: unknown = {}) => decode(ticketSchema, `/staff/tickets/${id(key)}/${action}`, json('POST', data)),
   users: (n = 1) => decode(pageSchema(userSchema), `/admin/users?${page(n)}`),
   roles: (key: string, roles: Role[], handling:string[], dispatch:string[]) => decode(z.undefined(), `/admin/users/${id(key)}/roles`, json('PUT', { roles, handling, dispatch })),
 }
-export const labels: Record<string, string> = { STUDENT:'学生可见', STAFF:'工作人员可见', ADMIN:'管理员可见', student: '学生', staff: '工作人员', admin: '管理员', ANSWERED: '有据可查', NEED_CLARIFICATION: '请补充信息', NO_EVIDENCE: '依据不足', UNAVAILABLE: '服务暂不可用', DRAFT: '草稿', PUBLISHED: '已发布', DISABLED: '已停用', PENDING: '等待处理', PROCESSING: '处理中', READY: '索引就绪', FAILED: '处理失败', OPEN: '待处理', ASSIGNED: '已分派', REPLIED: '已回复', CLOSED: '已关闭', PUBLIC: '公开', AUTHENTICATED: '登录可见' }
+export const labels: Record<string, string> = { STUDENT:'学生可见', STAFF:'工作人员可见', ADMIN:'管理员可见', student: '学生', staff: '工作人员', admin: '管理员', ANSWERED: '有据可查', NEED_CLARIFICATION: '请补充信息', NO_EVIDENCE: '依据不足', UNAVAILABLE: '服务暂不可用', DRAFT: '草稿', PUBLISHED: '已发布', DISABLED: '已停用', PENDING: '等待处理', PROCESSING: '处理中', READY: '索引就绪', FAILED: '处理失败', OPEN: '待处理', ASSIGNED: '已分派', REPLIED: '已回复', CLOSED: '已关闭', PUBLIC: '公开', AUTHENTICATED: '学生可见' }
 export const timeText = (value: string) => new Date(value).toLocaleString('zh-CN', { hour12: false })

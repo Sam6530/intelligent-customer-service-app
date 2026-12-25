@@ -544,7 +544,7 @@ def create_knowledge_with_upload(
         else (
             stored.extracted_text.strip()
             if stored.extracted_text and stored.extracted_text.strip()
-            else f"[受控文档附件：{stored.original_name}，待D模块解析切分正文]"
+            else f"[受控文档附件：{stored.original_name}]"
         )
     )
     req = KnowledgeCreateRequest(

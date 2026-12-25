@@ -167,6 +167,7 @@ class StaffTicketReplyRequest(BaseModel):
 
 
 class StaffTicketCloseRequest(BaseModel):
+    confirmed_follow_up: str | None = Field(default=None, max_length=100)
     resolution_note: str | None = Field(default=None, max_length=2000)
 
 

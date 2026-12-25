@@ -10,7 +10,7 @@ import numpy as np
 
 from .index import tokens
 
-ROOT = Path(os.environ.get('NBU_INDEX_DIR') or Path(__file__).resolve().parents[4] / '.local-run/nbu-faiss')
+ROOT = Path(os.environ.get('NBU_INDEX_DIR') or Path(__file__).resolve().parents[3] / 'knowledge')
 PREFIX = '为这个句子生成表示以用于检索相关文章：'
 
 

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.business.schemas.common import ErrorEnvelopeSchema, PageResponse
 from app.business.schemas.ticket import (
+    StaffTicketReplyRequest,
     TicketCreateRequest,
     TicketDetailResponse,
     TicketDraftSummaryRequest,
@@ -63,6 +64,12 @@ def create_ticket(
     if is_replay:
         response.status_code = status.HTTP_200_OK
     return detail
+
+
+@router.post("/{ticket_id}/follow-up", response_model=TicketDetailResponse, summary="在本人工单中追问")
+def follow_up(ticket_id: str, body: StaffTicketReplyRequest,
+              auth: AuthContext = Depends(get_current_auth), db: Session = Depends(get_db)):
+    return ticket_service.follow_up(db, auth, ticket_id, body)
 
 
 class Receipt(BaseModel):

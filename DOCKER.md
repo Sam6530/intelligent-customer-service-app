@@ -1,28 +1,42 @@
-# Docker 部署
+# 智能客服或校园事务问答系统 V4
 
-Web、API 和知识索引 Worker 分别运行在独立容器中。API 与 Worker 使用同一个后端镜像。MySQL 保存业务记录和索引任务，上传卷由 API 和 Worker 共同使用。预建校园知识库通过只读目录挂载。
+启动 Docker Desktop，使用 Linux 容器。D 盘交付目录已准备独立的 .env 和知识索引。使用在线模型时，在 .env 填写 DEEPSEEK_API_KEY 或在当前终端设置同名变量。不要提交密钥。
 
-## 启动
+双击 start-v4.cmd 或执行以下命令。首次构建需要联网。init 完成数据库升级和知识导入后正常退出。
 
-准备现有校园资料包中的 `records.jsonl`、`index.json`、`campus.faiss`、`model.onnx` 和 `tokenizer.json`。把它们放到同一目录，通过 `CAMPUS_KB_DIR` 指向该目录。
-
-在仓库根目录执行以下 CMD 命令。编辑 `.env`，为数据库设置纯字母数字的长密码，填写模型密钥。
-
-```cmd
-copy .env.compose.example .env
-notepad .env
-docker compose up -d --build
+~~~cmd
+docker compose up -d --build --wait
 docker compose ps -a
-docker compose exec api python -m app.scripts.create_admin
-```
+~~~
 
-打开 http://127.0.0.1:8088。首次启动会建立空库结构并导入知识库，数据库使用独立卷。Web 以外的服务通过 Docker 内部网络互通。若通过 HTTPS 反代访问，启用 `IDENTITY_COOKIE_SECURE=1`。
+首次启动执行以下命令创建管理员。访问 http://127.0.0.1:8089 。V4 使用独立数据卷，V3 账号和业务记录不自动带入。双击 stop-v4.cmd 停止服务并保留数据。
 
-## 验证异步索引
+~~~cmd
+docker compose exec identity python -m app.scripts.create_admin
+~~~
 
-1. 执行 `docker compose stop worker`。
-2. 登录管理员，上传一份具有明确核对内容的 Markdown 并发布，观察知识处于等待处理状态。
-3. 执行 `docker compose start worker`，观察知识索引就绪。
-4. 使用学生账号就该资料提问，检查答案引用。模型调用依赖已配置的模型服务。
+## 请求分发
 
-停止时用 `docker compose stop`。再次执行 `docker compose up -d` 可以保留现有数据继续运行。
+浏览器只访问 Web 容器。Nginx 按路径转发到独立的 Uvicorn 进程，保留 Cookie 和 CSRF 请求头。
+
+| 服务 | /api 下的路径 | 职责 |
+| --- | --- | --- |
+| identity | auth、admin/users | 身份、会话、角色 |
+| knowledge | knowledge、admin/knowledge | 知识读取、上传与审核 |
+| qa | conversations、answers | 历史、检索问答与反馈 |
+| tickets | tickets、staff/tickets | 摘要、转人工、分派与回复 |
+
+四个服务共用镜像、MySQL 数据模型和授权代码，各自持有连接池。会话在数据库中共享，业务端点分别执行鉴权。索引和记忆压缩由独立 Worker 处理。服务可以单独重启，MySQL 故障仍会影响所有服务。app.main 保留给原有开发与测试使用。
+
+## 验证
+
+通过 /api/health/identity、/api/health/knowledge、/api/health/qa、/api/health/tickets 查看各组件和数据库状态。兼容入口 /api/health 和 /api/docs 对应身份服务。健康检查不验证模型可用性。
+
+~~~cmd
+docker compose logs --tail 50 init qa worker
+docker compose stop qa
+curl http://127.0.0.1:8089/api/health/tickets
+docker compose start qa
+~~~
+
+implementation/backend/tests/test_v4_services.py 校验路由并启动四个进程。测试会清空业务表，仅可连接独立测试库。
