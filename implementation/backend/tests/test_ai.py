@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from app.ai.types import AccessContext, Knowledge
+from app.ai.types import AccessContext, Chunk, Knowledge
 from app.ai.index import Index, parse_document, split
 from app.ai.model import ModelFailure
 from app.ai.service import AIService
@@ -47,6 +47,44 @@ class AITests(unittest.TestCase):
         self.assertEqual(result.status, "ANSWERED")
         self.assertEqual(result.citations[0].excerpt, self.knowledge.text)
         self.assertEqual(result.citations[0].source, self.knowledge.source)
+
+    def test_followup_context_only_affects_retrieval(self):
+        chunk = Chunk("k1", "v1", "c1", "学生电子邮箱开通", "指南",
+                      "登录移动端提交学生邮箱开通申请。", "public")
+
+        class RecordingIndex:
+            def __init__(self):
+                self.queries = []
+
+            def search(self, question, access, gateway):
+                self.queries.append(question)
+                return [chunk]
+
+            def pending(self, access):
+                return False
+
+        class RecordingModel(FakeModel):
+            def __init__(self):
+                super().__init__()
+                self.messages = None
+
+            def generate(self, messages, timeout):
+                self.messages = messages
+                return super().generate(messages, timeout)
+
+        index, model = RecordingIndex(), RecordingModel()
+        service = AIService(index, Gateway(), model)
+        result = service.answer(
+            "r1", "如何通过手机申请？", self.access,
+            [{"role": "user", "content": "宁波大学学生电子邮箱开通申请一般需要几个工作日？"},
+             {"role": "assistant", "content": "一般2个工作日。"}],
+        )
+        self.assertEqual(result.status, "ANSWERED")
+        self.assertEqual(index.queries, ["学生电子邮箱 如何通过手机申请"])
+        payload = json.loads(model.messages[-1]["content"])
+        self.assertEqual(payload["question"], "如何通过手机申请？")
+        self.assertEqual(payload["history"][0]["content"],
+                         "宁波大学学生电子邮箱开通申请一般需要几个工作日？")
 
     def test_no_match_skips_model(self):
         result = self.service.answer("r2", "宿舍维修", self.access)

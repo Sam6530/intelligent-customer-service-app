@@ -167,18 +167,42 @@ def compress_once():
         return True
 
 
+# 省略主题的追问通常只由疑问词、办理动作、程度/时间和办理渠道组成。
+# 整句只包含这些词时，检索前需补回最近一次明确的主题；出现其他实词则按新话题处理。
+FOLLOW_UP_WORDS = re.compile(
+    r"(?>(?:通过|用|在)(?:手机|电脑端|电脑|移动端|网页|网站|APP|微信|公众号|支付宝|短信|窗口)|"
+    r"那么|那|还|我|请问|问一下|一下|这个|这项|它|具体|然后|如果|的话|又|也|要是|"
+    r"呢|的|再|应该|该|需要|要|得|可以|能否|能|去|在哪儿|在哪|哪里|哪儿|哪些|哪|怎么|如何|"
+    r"什么时候|什么|多少|多久|时间|谁|找|向|提交|递交|上交|交|办理|申请|处理|准备|材料|"
+    r"手续|流程|条件|费用|截止|地点|入口|地址|联系|电话|在线|线上|线下|吗|啊|了|有|"
+    r"是|到|用|办|弄|补充|帮帮我|网上|现场|自助|人工|工作日|小时|分钟|次|个|几|在|里|中|上|"
+    r"下|[，, ])+", re.IGNORECASE
+)
+TOPIC_WORDS = re.compile(
+    r"学生电子邮箱|电子邮箱|邮箱|复学|休学|退学|奖学金|助学金|校园卡|成绩单|转专业|补考|"
+    r"重修|选课|图书馆|宿舍|学费|入学|毕业|校园网"
+)
+
+
+def _is_follow_up(text):
+    return bool(FOLLOW_UP_WORDS.fullmatch(text.strip().rstrip("？?。")))
+
+
 def query_for_search(question, history, summary=""):
     """Resolve elliptical follow-ups, leaving explicit changes of subject intact."""
     text = question.strip().rstrip("？?")
-    if not re.fullmatch(r"(?:那么|那|还|我|请问|这个|这项|它|具体|然后|如果|又|也|要是|呢|的|再|应该|该|需要|要|得|可以|能|去|在哪儿|在哪|哪里|哪儿|哪|怎么|如何|哪些|什么|多少|多久|什么时候|时间|谁|找|向|提交|递交|上交|交|办理|申请|处理|准备|材料|手续|流程|条件|费用|截止|地点|入口|地址|联系|电话|在线|线上|线下|能否|吗|呢|啊|了|有|是|到|用|办|弄|补充|帮帮我|[，, ])+",text):
+    if not _is_follow_up(text):
         return question
-    prior = [m["content"] for m in history if m["role"]=="user"]
+    prior = [m["content"] for m in history if m["role"] == "user"]
     if summary:
         state = json.loads(summary)
-        prior = [v[1] for v in sorted(state["已问事项"]+state["待澄清"])] + prior
-    for prev in reversed(prior):
-        topic = re.search(r"复学|休学|退学|奖学金|助学金|校园卡|成绩单|转专业|补考|重修|选课|图书馆|宿舍|学费|入学|毕业|校园网",prev)
-        if topic:
-            return topic.group() + " " + text
-    return (prior[-1][:100]+" "+text) if prior else question
+        prior = [v[1] for v in sorted(state["已问事项"] + state["待澄清"])] + prior
+    # 连续追问可能连续省略主题，向前取最近一次明确的用户问题作为主题锚点。
+    anchor = next((prev for prev in reversed(prior) if prev and not _is_follow_up(prev)), None)
+    if not anchor:
+        return question
+    topic = TOPIC_WORDS.search(anchor)
+    if topic:
+        return topic.group() + " " + text
+    return anchor[:100] + " " + text
 

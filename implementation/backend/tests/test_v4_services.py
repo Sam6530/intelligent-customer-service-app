@@ -1,3 +1,4 @@
+import os
 import re
 import secrets
 import socket
@@ -12,7 +13,10 @@ from app.factory import ROUTERS, create_app
 
 
 def test_route_partition():
-    config = (Path(__file__).resolve().parents[2] / "frontend/nginx.conf").read_text()
+    default = Path(__file__).resolve().parents[2] / "frontend/nginx.conf"
+    config_path = Path(os.environ.get("TEST_NGINX_CONFIG", str(default)))
+    assert config_path.is_file(), "请挂载真实的 frontend/nginx.conf，并通过 TEST_NGINX_CONFIG 指定路径。"
+    config = config_path.read_text(encoding="utf-8")
     rules = re.findall(r"~([\^]/api/\S+) (\w+):8000;", config)
     combined = create_app().openapi()["paths"]
     seen = set()

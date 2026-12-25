@@ -1,0 +1,50 @@
+name: Project checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci_local_only
+          MYSQL_ROOT_HOST: "%"
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: implementation/backend/requirements.lock
+      - name: Validate Compose configuration
+        working-directory: implementation
+        env:
+          MYSQL_PASSWORD: ci_local_only
+        run: docker compose config --quiet
+      - name: Install backend dependencies
+        working-directory: implementation/backend
+        run: |
+          python -m pip install -r requirements.txt -c requirements.lock
+          python -m pip check
+      - name: Run backend tests
+        working-directory: implementation/backend
+        env:
+          TEST_MYSQL_URL: mysql+pymysql://root:ci_local_only@127.0.0.1:${{ job.services.mysql.ports[3306] }}
+          TEST_NGINX_CONFIG: ../frontend/nginx.conf
+        run: python -m pytest -q

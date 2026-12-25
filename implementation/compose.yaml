@@ -94,7 +94,8 @@ services:
     build:
       context: ./frontend
       args:
-        BASE_REGISTRY: ${CAMPUS_BASE_REGISTRY:-docker.io/library}
+        NODE_BASE_IMAGE: ${CAMPUS_NODE_IMAGE:-${CAMPUS_BASE_REGISTRY:-docker.io/library}/node:22-bookworm-slim}
+        NGINX_BASE_IMAGE: ${CAMPUS_NGINX_IMAGE:-${CAMPUS_BASE_REGISTRY:-docker.io/library}/nginx:1.28-alpine}
     ports:
       - "${CAMPUS_BIND:-127.0.0.1}:${CAMPUS_PORT:-8089}:80"
     depends_on:

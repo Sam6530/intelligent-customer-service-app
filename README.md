@@ -38,7 +38,7 @@ notepad .env
 | 配置项 | 说明 |
 | --- | --- |
 | `MYSQL_PASSWORD` | 首次启动前设置由字母和数字组成的独立数据库密码。连接已有数据卷时须沿用原密码 |
-| `DEEPSEEK_API_KEY` | 在线生成回答所需的模型密钥。可在配置文件或启动终端的同名环境变量中设置 |
+| `DEEPSEEK_API_KEY` | **需自行申请并提供有效的 DeepSeek API Key。** 在本地 `.env` 中填写，或由启动终端提供同名环境变量 |
 | `AI_MODEL` | 默认使用 `deepseek-flash`，可填写模型服务支持的其他兼容型号 |
 | `AI_API_URL` | 默认使用 `https://api.deepseek.com/chat/completions`。仅可填写可信且兼容的 HTTPS 接口完整地址，模型密钥将发送至该地址 |
 | `COMPOSE_PROJECT_NAME` | 默认使用 `campus-service-v4`，用于区分各实例的容器、网络和数据卷 |
@@ -47,7 +47,7 @@ notepad .env
 | `CAMPUS_PORT` | 默认端口为 `8089`。如端口已占用，可改为 `8090`，并相应调整下文访问地址 |
 | `IDENTITY_COOKIE_SECURE` | 本机通过 HTTP 访问时保持为 `0` |
 
-本地向量检索可独立执行。使用在线回答生成功能时，问答服务还须能够访问模型接口。配置文件包含数据库密码和模型密钥，不应提交至代码仓库。
+仓库不提供 DeepSeek API Key。缺少有效密钥时，可以启动系统、浏览知识库及处理工单，在线问答无法生成回答。使用在线问答还须能访问模型接口。请将密钥保存在本机，勿提交 `.env`。
 
 **并行部署。** 同一台计算机上已有实例时，独立部署须同时修改项目名和端口，例如设置 `COMPOSE_PROJECT_NAME=campus-service-demo2` 和 `CAMPUS_PORT=8090`。仅更换目录或端口仍可能复用原有容器和数据卷。保留数据时禁止执行 `docker compose down -v`。
 
@@ -81,6 +81,13 @@ docker compose exec identity python -m app.scripts.create_admin
 
 学生通过登录页的“注册”入口自行建立账户。工作人员可由管理员在“用户与权限”中新增，也可由管理员为已有账户授予相应角色及工单分类权限。复现演示环境时，账户设置见第 2.1 节。
 
+脚本化部署时，先将密码安全地注入当前终端的 `ICS_ADMIN_PASSWORD` 环境变量，再执行以下命令。密码不会作为命令行参数传入。建议使用环境变量传递密码，避免 Windows 管道输入带入换行符。
+
+~~~cmd
+docker compose exec -T -e ICS_ADMIN_PASSWORD identity python -m app.scripts.create_admin --username admin
+set "ICS_ADMIN_PASSWORD="
+~~~
+
 ### 1.5 停止与恢复
 
 运行 [stop-v4.cmd](implementation/stop-v4.cmd) 或执行以下命令可停止服务并保留数据。
@@ -100,6 +107,7 @@ docker compose start
 | 现象 | 排查方法 |
 | --- | --- |
 | 无法连接 Docker 引擎 | 确认 Docker Desktop 已启动，执行 `docker info` 检查引擎状态 |
+| 拉取基础镜像时返回 401 | 检查 Docker Desktop 的镜像源及登录状态。可在 `.env` 将 `CAMPUS_NGINX_IMAGE` 设为可访问的 Nginx 完整镜像地址。若需同时更换 Python、Node 和 Nginx 的来源，可设置 `CAMPUS_BASE_REGISTRY`。详见[容器部署说明](documents/design/DOCKER.md#基础镜像拉取失败) |
 | 初始化异常退出 | 执行 `docker compose logs --tail 60 init`，核对数据库密码、知识库路径及文件完整性 |
 | 知识长期处于“等待处理”状态 | 在“知识管理”中选择“刷新状态”，执行 `docker compose logs --tail 60 worker` 查看索引任务日志 |
 | 可以查阅指南，但无法生成回答 | 检查模型密钥与网络连接，执行 `docker compose logs --tail 60 qa` 查看问答服务日志 |

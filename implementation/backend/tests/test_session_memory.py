@@ -14,6 +14,41 @@ def test_followup_and_change_of_topic():
     assert memory.query_for_search("怎么办",[])=="怎么办"
 
 
+def test_email_followup_and_consecutive_followups():
+    history = [
+        {"role": "user", "content": "宁波大学学生电子邮箱开通申请一般需要几个工作日？"},
+        {"role": "assistant", "content": "一般2个工作日。"},
+    ]
+    assert memory.query_for_search("如何通过手机申请？", history) == "学生电子邮箱 如何通过手机申请"
+    history += [
+        {"role": "user", "content": "如何通过手机申请？"},
+        {"role": "assistant", "content": "登录移动端提交申请。"},
+    ]
+    assert memory.query_for_search("那需要多久？", history) == "学生电子邮箱 那需要多久"
+
+
+def test_new_topic_is_not_rewritten_with_old_context():
+    history = [
+        {"role": "user", "content": "宁波大学学生电子邮箱开通申请一般需要几个工作日？"},
+        {"role": "assistant", "content": "一般2个工作日。"},
+    ]
+    assert memory.query_for_search("如何申请奖学金？", history) == "如何申请奖学金？"
+    assert memory.query_for_search("图书馆开放时间是什么？", history) == "图书馆开放时间是什么？"
+    assert memory.query_for_search("如何通过手机申请校园网？", history) == "如何通过手机申请校园网？"
+    assert memory.query_for_search("如何办理护照？", history) == "如何办理护照？"
+    assert memory.query_for_search("如何申请公众号？", history) == "如何申请公众号？"
+    assert memory.query_for_search("可以通过微信提交吗？", history) == "学生电子邮箱 可以通过微信提交吗"
+
+
+def test_followup_uses_summary_topic():
+    summary = json.dumps({
+        "身份自述": [],
+        "已问事项": [[1, "我想申请休学，需要什么材料？"]],
+        "待澄清": [],
+    }, ensure_ascii=False)
+    assert memory.query_for_search("那我应该去哪里提交？", [], summary) == "休学 那我应该去哪里提交"
+
+
 def test_budget():
     data = [(n,"我是本科生，咨询休学"+"问题"*100,"旧规定"*300,"ANSWERED",[]) for n in range(40)]
     cut = memory.split_window(data)
