@@ -5,10 +5,13 @@ from datetime import timedelta
 import os
 from pathlib import Path
 import secrets
+import subprocess
+import sys
 
 from fastapi.testclient import TestClient
 import pytest
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 
 from app.ai.stub import ContractStubAIService, set_ai_service_override
 from app.core.config import get_settings
@@ -22,11 +25,30 @@ from app.models.identity import StaffTicketScope, User, UserRole, UserSession
 
 
 @pytest.fixture(scope="session")
-def require_mysql_url() -> str:
-    url = os.environ.get("DATABASE_URL", "").strip()
-    if not url or not url.startswith("mysql"):
-        pytest.fail("B角色自测要求连接真实 MySQL 数据库（请设置 DATABASE_URL=mysql+pymysql://...）")
-    return url
+def require_mysql_url() -> Generator[str, None, None]:
+    raw = os.environ.get("TEST_MYSQL_URL", "").strip()
+    if not raw:
+        pytest.fail("请设置独立测试实例 TEST_MYSQL_URL，禁止使用业务库。")
+    url = make_url(raw)
+    if url.drivername != "mysql+pymysql" or url.database or url.query:
+        pytest.fail("TEST_MYSQL_URL 须使用 mysql+pymysql，且不能指定库名或查询参数。")
+    schema = "ics_test_" + secrets.token_hex(12)
+    server = create_engine(url)
+    try:
+        with server.begin() as conn:
+            conn.exec_driver_sql(f"CREATE DATABASE {schema} CHARACTER SET utf8mb4")
+        try:
+            target = url.set(database=schema).render_as_string(hide_password=False)
+            subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"],
+                           cwd=Path(__file__).resolve().parents[1], check=True,
+                           env=dict(os.environ, DATABASE_URL=target))
+            yield target
+        finally:
+            reset_db_engine()
+            with server.begin() as conn:
+                conn.exec_driver_sql(f"DROP DATABASE {schema}")
+    finally:
+        server.dispose()
 
 
 @pytest.fixture()
@@ -55,10 +77,15 @@ def clean_env_and_db(
     engine = get_engine()
     # 保证表已由 Alembic 迁移创建，仅清空各业务表行数据以隔离用例
     with engine.begin() as conn:
+        expected = make_url(require_mysql_url).database
+        if not expected.startswith("ics_test_") or conn.scalar(text("SELECT DATABASE()")) != expected:
+            pytest.fail("当前连接未指向本次创建的临时测试库。")
         conn.execute(text("SET FOREIGN_KEY_CHECKS = 0"))
-        for table in reversed(Base.metadata.sorted_tables):
-            conn.execute(text(f"TRUNCATE TABLE `{table.name}`"))
-        conn.execute(text("SET FOREIGN_KEY_CHECKS = 1"))
+        try:
+            for table in reversed(Base.metadata.sorted_tables):
+                conn.execute(text(f"TRUNCATE TABLE `{table.name}`"))
+        finally:
+            conn.execute(text("SET FOREIGN_KEY_CHECKS = 1"))
 
     yield stub_ai
 

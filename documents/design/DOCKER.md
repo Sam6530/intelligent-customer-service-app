@@ -39,4 +39,18 @@ curl http://127.0.0.1:8089/api/health/tickets
 docker compose start qa
 ~~~
 
-implementation/backend/tests/test_v4_services.py 校验路由并启动四个进程。测试会清空业务表，仅可连接独立测试库。
+## 后端测试环境
+
+在独立 MySQL 测试实例上配置专用测试账户，允许其创建、使用和删除以 `ics_test_` 开头的临时数据库。以下命令从仓库根目录执行，假定已启用 Python 3.11 虚拟环境。按实际测试环境替换示例账号、密码和端口。
+
+~~~cmd
+cd implementation\backend
+python -m pip install -r requirements.txt -c requirements.lock
+set "TEST_MYSQL_URL=mysql+pymysql://test_user:test_password@127.0.0.1:3307"
+python -m pytest -q
+set "TEST_MYSQL_URL="
+~~~
+
+测试连接仅指定服务器，不接受库名或查询参数。每次测试会话自动创建临时库并执行 Alembic 升级，每个集成用例开始前会清空该临时库的业务表。服务测试会在本机启动四个临时进程。身份模块独立测试默认使用 SQLite。
+
+Docker 构建使用 `requirements.lock` 约束 Python 依赖。脱离 Compose 直接运行后端时，须将模型配置注入进程环境，例如在后端目录执行 `python -m uvicorn app.qa_api:app --env-file .env`。配置样例见 `implementation/backend/.env.example`。

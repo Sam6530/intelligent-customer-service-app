@@ -59,13 +59,22 @@ def create_app(service: str = "all") -> FastAPI:
             db_ok = True
         except Exception:
             db_ok = False
-        return {
+        result = {
             "service": "智能客服或校园事务问答系统",
             "component": service,
             "status": "ok" if db_ok else "degraded",
             "database_ready": db_ok,
             "timestamp": utc_now().isoformat(),
         }
+        if service in ("qa", "all") and settings.ai_provider != "stub":
+            from app.ai.model import APIModel
+            try:
+                APIModel()
+                result["model_configured"] = True
+            except ValueError:
+                result["model_configured"] = False
+                result["status"] = "degraded"
+        return result
 
     for domain, modules in ROUTERS.items():
         if service in ("all", domain):

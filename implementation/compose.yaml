@@ -1,6 +1,6 @@
 name: campus-service-v4
 x-backend: &backend
-  image: campus-service-v4-backend:local
+  image: ${COMPOSE_PROJECT_NAME:-campus-service-v4}-backend:local
   build:
     context: ./backend
     args:
@@ -73,6 +73,8 @@ services:
     environment: &ai-env
       <<: *common-env
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-deepseek-flash}
+      AI_API_URL: ${AI_API_URL:-https://api.deepseek.com/chat/completions}
     command: ["uvicorn", "app.qa_api:app", "--host", "0.0.0.0", "--port", "8000"]
   tickets:
     <<: *http

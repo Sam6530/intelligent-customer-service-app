@@ -30,7 +30,7 @@ def install():
                 old = db.scalar(select(KnowledgeVersion).where(
                     KnowledgeVersion.knowledge_id == key, KnowledgeVersion.version == 1))
                 if not old or old.content != content or old.source_url != entry['url'] or old.title != entry['title']:
-                    raise ValueError(f'资料版本冲突，未覆盖 {key}')
+                    print(f'警告：资料版本冲突，保留库内版本，跳过 {key}。请在知识管理中核对并更新。')
                 continue
             fields = dict(title=entry['title'],category=entry['category'],content=content,
                           summary=content[:200],source_name=entry['source'][:200],

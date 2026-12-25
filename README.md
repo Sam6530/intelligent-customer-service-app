@@ -10,10 +10,10 @@ V4 支持校园办事资料查询、智能问答和人工工单处理。学生�
 
 以下步骤适用于 Windows 本机部署。安装 Docker Desktop，启用 Linux 容器并启动 Docker 引擎。首次构建需要联网下载镜像和依赖。前端、后端、MySQL 和 Redis 均由 Docker Compose 管理，无须在宿主机单独安装。
 
-完整下载项目后，在 Windows 命令提示符（CMD）中进入 [implementation](implementation/) 目录。以下示例路径应替换为实际安装路径。**本说明中的所有 Docker 命令均在该目录执行。**
+完整下载项目后，在仓库根目录打开 Windows 命令提示符（CMD），执行以下命令进入 [implementation](implementation/) 目录。后续 Docker 命令均在该目录执行。
 
 ```cmd
-cd /d D:\软件工程大作业\intelligent-customer-service-app\implementation
+cd implementation
 docker info
 docker compose version
 ```
@@ -39,12 +39,17 @@ notepad .env
 | --- | --- |
 | `MYSQL_PASSWORD` | 首次启动前设置由字母和数字组成的独立数据库密码。连接已有数据卷时须沿用原密码 |
 | `DEEPSEEK_API_KEY` | 在线生成回答所需的模型密钥。可在配置文件或启动终端的同名环境变量中设置 |
+| `AI_MODEL` | 默认使用 `deepseek-flash`，可填写模型服务支持的其他兼容型号 |
+| `AI_API_URL` | 默认使用 `https://api.deepseek.com/chat/completions`。仅可填写可信且兼容的 HTTPS 接口完整地址，模型密钥将发送至该地址 |
+| `COMPOSE_PROJECT_NAME` | 默认使用 `campus-service-v4`，用于区分各实例的容器、网络和数据卷 |
 | `CAMPUS_KB_DIR` | 默认为 `./knowledge`。自定义目录须直接包含上表所列六个文件 |
 | `CAMPUS_BIND` | 默认绑定 `127.0.0.1`，仅供本机访问 |
 | `CAMPUS_PORT` | 默认端口为 `8089`。如端口已占用，可改为 `8090`，并相应调整下文访问地址 |
 | `IDENTITY_COOKIE_SECURE` | 本机通过 HTTP 访问时保持为 `0` |
 
 本地向量检索可独立执行。使用在线回答生成功能时，问答服务还须能够访问模型接口。配置文件包含数据库密码和模型密钥，不应提交至代码仓库。
+
+**并行部署。** 同一台计算机上已有实例时，独立部署须同时修改项目名和端口，例如设置 `COMPOSE_PROJECT_NAME=campus-service-demo2` 和 `CAMPUS_PORT=8090`。仅更换目录或端口仍可能复用原有容器和数据卷。保留数据时禁止执行 `docker compose down -v`。
 
 ### 1.3 启动与状态检查
 
@@ -62,7 +67,9 @@ docker compose ps -a
 | 页面访问 | 浏览器可打开 [系统首页](http://127.0.0.1:8089/) |
 | 服务健康检查 | [身份](http://127.0.0.1:8089/api/health/identity)、[知识](http://127.0.0.1:8089/api/health/knowledge)、[问答](http://127.0.0.1:8089/api/health/qa)、[工单](http://127.0.0.1:8089/api/health/tickets) 接口均返回 `status` 为 `ok`、`database_ready` 为 `true` |
 
-健康检查仅反映服务及数据库连接状态。模型调用与引用展示须在登录后通过实际提问验证。
+**问答功能验收。** 问答接口的 `model_configured` 表示本地模型调用参数通过基本检查。缺少密钥或配置格式错误时，该字段为 `false`，状态为 `degraded`，其余服务仍可启动。健康检查不请求在线模型，无法验证密钥有效性、额度或网络连通性。建立账户后应按第 2.2 节完成一次提问，核对回答及引用。
+
+**知识库更新。** 初始化程序仅新增缺失的资料。同一编号的初始版本与新资料发生冲突时，系统保留数据库原记录并在 `docker compose logs init` 中列出冲突编号。冲突资料可能无法通过新向量索引命中，应在“知识管理”中核对、更新并重新发布。索引校验失败或权限清单异常仍会中止导入。
 
 ### 1.4 首次建立账户
 
@@ -96,6 +103,10 @@ docker compose start
 | 初始化异常退出 | 执行 `docker compose logs --tail 60 init`，核对数据库密码、知识库路径及文件完整性 |
 | 知识长期处于“等待处理”状态 | 在“知识管理”中选择“刷新状态”，执行 `docker compose logs --tail 60 worker` 查看索引任务日志 |
 | 可以查阅指南，但无法生成回答 | 检查模型密钥与网络连接，执行 `docker compose logs --tail 60 qa` 查看问答服务日志 |
+
+### 1.7 开发测试与数据隔离
+
+正常部署无须执行 pytest。后端集成测试会清空临时库中的业务表，仅限使用**独立的 MySQL 测试实例**。测试程序通过 `TEST_MYSQL_URL` 建立随机命名的测试库，自动执行数据库初始化，并在测试结束后删除该临时库。测试连接不得包含库名或查询参数，不使用业务连接 `DATABASE_URL`。具体配置见[测试环境说明](documents/design/DOCKER.md#后端测试环境)。
 
 ## 二、本机演示建议
 

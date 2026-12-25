@@ -20,8 +20,8 @@ class NoRedirect(HTTPRedirectHandler):
 
 class APIModel:
     def __init__(self):
-        self.key = os.environ.get("DEEPSEEK_API_KEY") or os.environ.get("AI_API_KEY", "")
-        self.model = os.environ.get("AI_MODEL", "deepseek-flash")
+        self.key = (os.environ.get("DEEPSEEK_API_KEY") or os.environ.get("AI_API_KEY", "")).strip()
+        self.model = os.environ.get("AI_MODEL", "deepseek-flash").strip()
         self.url = os.environ.get("AI_API_URL", "https://api.deepseek.com/chat/completions")
         self.timeout = float(os.environ.get("AI_TIMEOUT_SECONDS", "15"))
         parsed = urlparse(self.url)
