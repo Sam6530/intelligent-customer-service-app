@@ -1,5 +1,7 @@
 node_modules/
 dist/
-test-results/
-.env*
 .pnpm-store/
+test-results/
+playwright-report/
+.env.local
+!.env.demo
