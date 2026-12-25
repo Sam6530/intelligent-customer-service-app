@@ -17,7 +17,7 @@
 3. **落实面向 A 前端的接口示例、发布规则、无 `answer_id` 建单与错误语义**
    - 编写完整接口规范与实际请求/响应 JSON 示例文档：[API_CONTRACT_AND_EXAMPLES.md](API_CONTRACT_AND_EXAMPLES.md)，覆盖知识公开/管理列表与详情、新增/修改/上传、会话创建/列表/详情 `turns` 与扁平单轮回答、反馈首次与覆盖更新 `is_updated`、工单摘要预览/创建/列表/详情/分派/回复/关闭及可分派人员列表 `GET /api/staff/tickets/assignees`。
    - 增强 `POST /api/tickets/draft-summary`（`conversation_id` 可选，新增 `draft_question` 字段支持 AI 失败未落库时预填原提问，AI 异常平滑降级）与 `POST /api/tickets`（`category` 默认 `"GENERAL"`，完整支持无成功回答、无 `answer_id`、无 `conversation_id` 时的人工建单）。
-   - 在本地合并 `origin/main`（`88df413`），完整保留 `main` 已清理的 `README.md`、`AGENTS.md` 和 `initialization/` 材料，并同步更新共享契约 [接口协调与契约.md](../../initialization/docs/接口协调与契约.md)。
+   - 在本地合并 `origin/main`（`88df413`），完整保留 `main` 已清理的 `README.md`、`documents/项目协作约定.md` 和 `initialization/` 材料，并同步更新共享契约 [接口协调与契约.md](../../design/接口与关键设计.md)。
 
 ---
 

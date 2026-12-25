@@ -662,4 +662,4 @@
 
 直接提交时 context_snapshot 为 []，人工历史照常返回。旧事件缺失交接字段时 previous_handler 或 next_handler 为 null，不用当前处理人补写。结单后例如 {"status":"CLOSED","resolution_note":"已核验材料"}。
 
-统一入口见[工单接口约定](../../initialization/docs/接口协调与契约.md#工单授权与提醒)。
+统一入口见[工单接口约定](../../design/接口与关键设计.md)。

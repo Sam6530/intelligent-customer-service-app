@@ -9,5 +9,5 @@
 | `scripts/` | 辅助启动、资料导入和演示准备 |
 | `compose.yml` | V2 容器编排，随部署任务提交 |
 
-[A/B/C/D 协作入口](skills/README.md) · [架构设计](../documents/design/架构设计_基线版.md) · [任务索引](../documents/stages/任务索引.md)
+[A/B/C/D 协作入口](../skills/README.md) · [架构设计](../design/架构设计_基线版.md) · [任务索引](../stages/任务索引.md)
 

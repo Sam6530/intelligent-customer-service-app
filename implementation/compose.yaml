@@ -2,7 +2,7 @@ name: campus-service-v4
 x-backend: &backend
   image: campus-service-v4-backend:local
   build:
-    context: ./implementation/backend
+    context: ./backend
     args:
       BASE_REGISTRY: ${CAMPUS_BASE_REGISTRY:-docker.io/library}
   environment: &common-env
@@ -17,7 +17,7 @@ x-backend: &backend
   volumes:
     - uploads:/srv/uploads
     - type: bind
-      source: ${CAMPUS_KB_DIR:-./implementation/knowledge}
+      source: ${CAMPUS_KB_DIR:-./knowledge}
       target: /srv/knowledge
       read_only: true
       bind:
@@ -90,7 +90,7 @@ services:
     restart: unless-stopped
   web:
     build:
-      context: ./implementation/frontend
+      context: ./frontend
       args:
         BASE_REGISTRY: ${CAMPUS_BASE_REGISTRY:-docker.io/library}
     ports:

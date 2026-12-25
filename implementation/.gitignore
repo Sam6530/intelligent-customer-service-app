@@ -8,3 +8,5 @@ dist/
 .local-run/
 *.log
 
+
+!.env.compose.example

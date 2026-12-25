@@ -1,6 +1,6 @@
 # 智能客服或校园事务问答系统 V4
 
-启动 Docker Desktop，使用 Linux 容器。D 盘交付目录已准备独立的 .env 和知识索引。使用在线模型时，在 .env 填写 DEEPSEEK_API_KEY 或在当前终端设置同名变量。不要提交密钥。
+请先按[使用说明](../../README.md)配置环境。以下命令均在仓库的 implementation 目录中执行。
 
 双击 start-v4.cmd 或执行以下命令。首次构建需要联网。init 完成数据库升级和知识导入后正常退出。
 

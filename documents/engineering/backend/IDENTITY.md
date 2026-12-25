@@ -80,4 +80,4 @@ python -m uvicorn identity.app:create_app --factory --host 127.0.0.1 --port 8000
 
 GET /api/auth/me 提供身份，GET /api/tickets/alerts 提供当前有效范围。按最新权限检查每次请求。历史署名不会授予访问权，撤权时保留原回复。管理员能查工单归档及随单快照，私人会话仍按所有者授权。
 
-统一入口见[工单接口约定](../../initialization/docs/接口协调与契约.md#工单授权与提醒)。
+统一入口见[工单接口约定](../../design/接口与关键设计.md)。
